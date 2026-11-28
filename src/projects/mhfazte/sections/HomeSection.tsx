@@ -37,12 +37,15 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
   const [debtorTotal, setDebtorTotal]     = useState<Record<string, number>>({})
   const [loading, setLoading]             = useState(true)
   const [menuOpen, setMenuOpen]           = useState(false)
-  const [hidden, setHidden] = useState<Set<string>>(() => {
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+
+  // Read localStorage after mount (SSR-safe — initializer runs only on server)
+  useEffect(() => {
     try {
       const ls = localStorage.getItem('mhfazte_hidden_cards')
-      return ls ? new Set<string>(JSON.parse(ls)) : new Set<string>()
-    } catch { return new Set<string>() }
-  })
+      if (ls) setHidden(new Set<string>(JSON.parse(ls)))
+    } catch {}
+  }, [])
 
   useEffect(() => {
     async function load() {
@@ -56,7 +59,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
       if (accRes.data) {
         setBalances((accRes.data as any).balances ?? {})
         const hc = (accRes.data as any).hidden_cards
-        if (Array.isArray(hc)) {
+        if (hc !== null && hc !== undefined && Array.isArray(hc)) {
           setHidden(new Set<string>(hc))
           localStorage.setItem('mhfazte_hidden_cards', JSON.stringify(hc))
         }
