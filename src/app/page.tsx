@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { projects } from '@/registry'
 import { createClient } from '@/lib/supabase'
+import { InstallButton } from '@/components/pwa/InstallButton'
 
 // ── Types ──────────────────────────────────────────────
 interface PlatformUser {
@@ -190,6 +191,38 @@ function Sidebar({ me, view, setView, visibleProjects, showToast, sidebarOpen, s
           </>
         )}
       </nav>
+
+      {/* ── تثبيت التطبيق ── */}
+      <div style={{ padding: '0 .6rem .4rem' }}>
+        <InstallButton />
+      </div>
+
+      {/* ── روابط سريعة ── */}
+      <div style={{ borderTop: '1px solid rgba(255,255,255,.07)', padding: '.6rem .8rem' }}>
+        <div style={{ fontSize: '.58rem', color: '#475569', fontWeight: 700, marginBottom: '.4rem', letterSpacing: .8 }}>
+          روابط سريعة
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.3rem' }}>
+          {[
+            { label: 'GitHub',   href: 'https://github.com/mohamedesamfatayer-lab/mhfazte-app', bg: 'rgba(255,255,255,.06)', border: 'rgba(255,255,255,.1)',  icon: 'fa-brands fa-github',  color: '#e2e8f0' },
+            { label: 'Vercel',   href: 'https://vercel.com/dashboard',                           bg: 'rgba(0,0,0,.3)',        border: 'rgba(255,255,255,.1)',  icon: 'fa-solid fa-triangle-exclamation', color: '#fff' },
+            { label: 'Supabase', href: 'https://supabase.com/dashboard',                         bg: 'rgba(62,207,142,.08)', border: 'rgba(62,207,142,.2)',  icon: 'fa-solid fa-database', color: '#3ecf8e' },
+            { label: 'Firebase', href: 'https://console.firebase.google.com',                    bg: 'rgba(255,160,0,.08)',  border: 'rgba(255,160,0,.2)',   icon: 'fa-solid fa-fire',     color: '#ffa000' },
+          ].map(l => (
+            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.2rem',
+              padding: '.4rem .3rem', borderRadius: 8, textDecoration: 'none',
+              background: l.bg, border: `1px solid ${l.border}`, transition: 'opacity .15s',
+            }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.opacity = '.7'}
+              onMouseLeave={e => (e.currentTarget as HTMLElement).style.opacity = '1'}
+            >
+              <i className={l.icon} style={{ fontSize: '.9rem', color: l.color }} />
+              <span style={{ fontSize: '.58rem', color: '#64748b', fontWeight: 600 }}>{l.label}</span>
+            </a>
+          ))}
+        </div>
+      </div>
 
       {/* User */}
       {me && (
