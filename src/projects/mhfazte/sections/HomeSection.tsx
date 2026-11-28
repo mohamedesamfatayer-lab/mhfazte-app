@@ -37,7 +37,12 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
   const [debtorTotal, setDebtorTotal]     = useState<Record<string, number>>({})
   const [loading, setLoading]             = useState(true)
   const [menuOpen, setMenuOpen]           = useState(false)
-  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const [hidden, setHidden] = useState<Set<string>>(() => {
+    try {
+      const ls = localStorage.getItem('mhfazte_hidden_cards')
+      return ls ? new Set<string>(JSON.parse(ls)) : new Set<string>()
+    } catch { return new Set<string>() }
+  })
 
   useEffect(() => {
     async function load() {
@@ -51,7 +56,10 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
       if (accRes.data) {
         setBalances((accRes.data as any).balances ?? {})
         const hc = (accRes.data as any).hidden_cards
-        if (Array.isArray(hc)) setHidden(new Set<string>(hc))
+        if (Array.isArray(hc)) {
+          setHidden(new Set<string>(hc))
+          localStorage.setItem('mhfazte_hidden_cards', JSON.stringify(hc))
+        }
       }
       if (debtRes.data) {
         const rows = debtRes.data as { type: string; remaining: number; currency: string }[]
@@ -74,6 +82,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
       const next = new Set(prev)
       next.has(id) ? next.delete(id) : next.add(id)
       const list = [...next]
+      localStorage.setItem('mhfazte_hidden_cards', JSON.stringify(list))
       createClient().auth.getUser().then(({ data }) => {
         if (data.user) {
           createClient().from('mhfazte_account')
