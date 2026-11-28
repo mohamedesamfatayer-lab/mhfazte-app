@@ -1,0 +1,19 @@
+{
+  "name": "منصتي",
+  "short_name": "منصتي",
+  "description": "كل الأنظمة في مكان واحد",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a2535",
+  "theme_color": "#1a2535",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "/p/mhfazte/icons/192", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/p/mhfazte/icons/192?maskable=1", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/p/mhfazte/icons/512", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/p/mhfazte/icons/512?maskable=1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react'
 
 export function InstallButton() {
-  const [prompt, setPrompt] = useState<any>(null)
+  const [prompt, setPrompt]       = useState<any>(null)
   const [installed, setInstalled] = useState(false)
-  const [isIOS, setIsIOS] = useState(false)
+  const [isIOS, setIsIOS]         = useState(false)
   const [showIOSTip, setShowIOSTip] = useState(false)
+  const [notAvailable, setNotAvailable] = useState(false)
 
   useEffect(() => {
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -16,16 +17,31 @@ export function InstallButton() {
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
     setIsIOS(ios)
 
+    // Check if event was captured before React mounted
+    const early = (window as any).__installPrompt
+    if (early) { setPrompt(early); return }
+
     const handler = (e: Event) => {
       e.preventDefault()
       setPrompt(e)
+      ;(window as any).__installPrompt = e
     }
     window.addEventListener('beforeinstallprompt', handler)
     window.addEventListener('appinstalled', () => setInstalled(true))
-    return () => window.removeEventListener('beforeinstallprompt', handler)
+
+    // If no prompt after 3s and not iOS, mark as not available
+    const timer = setTimeout(() => {
+      if (!(window as any).__installPrompt && !ios) setNotAvailable(true)
+    }, 3000)
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler)
+      clearTimeout(timer)
+    }
   }, [])
 
   if (installed) return null
+  if (notAvailable) return null
 
   async function install() {
     if (isIOS) { setShowIOSTip(t => !t); return }
