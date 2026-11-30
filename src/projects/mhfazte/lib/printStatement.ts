@@ -249,9 +249,10 @@ export function printTransactionsReport(txs: TxRow[], title = 'تقرير الم
     <td>${i + 1}</td>
     <td>${numDate(t.date)}</td>
     <td>${typeLabel[t.type] ?? t.type}</td>
+    <td>${t.category ?? '—'}</td>
     <td style="font-weight:700;">${fmtN(t.amount)}</td>
     <td>${t.currency}</td>
-    <td style="text-align:right;">${t.note ?? t.category ?? '—'}</td>
+    <td style="text-align:right;">${t.note ?? '—'}</td>
   </tr>`).join('')
 
   const totals = txs.reduce((acc, t) => {
@@ -294,10 +295,11 @@ export function printTransactionsReport(txs: TxRow[], title = 'تقرير الم
   <table>
     <thead><tr>
       <th style="width:4%;">م</th>
-      <th style="width:14%;">التاريخ</th>
-      <th style="width:14%;">النوع</th>
-      <th style="width:14%;">المبلغ</th>
-      <th style="width:8%;">العملة</th>
+      <th style="width:11%;">التاريخ</th>
+      <th style="width:11%;">النوع</th>
+      <th style="width:10%;">الفئة</th>
+      <th style="width:11%;">المبلغ</th>
+      <th style="width:7%;">العملة</th>
       <th>البيان</th>
     </tr></thead>
     <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:1rem;color:#666;">لا توجد بيانات</td></tr>'}</tbody>

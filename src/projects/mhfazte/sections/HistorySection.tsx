@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { printTransactionsReport } from '../lib/printStatement'
 
 interface Tx {
   id: string; type: string; amount: number; currency: string;
@@ -37,10 +38,28 @@ const inSt: React.CSSProperties = {
   boxSizing: 'border-box',
 }
 
+const dateIn: React.CSSProperties = {
+  background: '#243044', border: '1px solid rgba(255,255,255,.1)',
+  borderRadius: 8, padding: '.28rem .5rem', color: '#e2e8f0',
+  fontSize: '.72rem', outline: 'none', direction: 'ltr',
+  fontFamily: 'Cairo, sans-serif', flex: 1, minWidth: 0,
+}
+
+const chipBtn = (active: boolean, activeColor = '#2563eb'): React.CSSProperties => ({
+  padding: '.22rem .5rem', borderRadius: 20, border: 'none', cursor: 'pointer',
+  background: active ? activeColor : '#243044',
+  color: active ? '#fff' : '#94a3b8',
+  fontSize: '.68rem', fontWeight: 600, fontFamily: 'Cairo, sans-serif',
+})
+
 export default function HistorySection() {
   const [txs, setTxs] = useState<Tx[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<Filter>('all')
+  const [catF, setCatF] = useState('')
+  const [curF, setCurF] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [editId, setEditId] = useState<string | null>(null)
   const [editData, setEditData] = useState<{ type: string; amount: string; currency: string; date: string; note: string }>({
     type: '', amount: '', currency: 'EGP', date: '', note: '',
@@ -61,7 +80,17 @@ export default function HistorySection() {
     load()
   }, [])
 
-  const filtered = filter === 'all' ? txs : txs.filter(t => t.type === filter)
+  const availableCats = [...new Set(txs.map(t => t.category).filter(Boolean) as string[])]
+
+  const filtered = txs
+    .filter(t => filter === 'all' || t.type === filter)
+    .filter(t => !catF || t.category === catF)
+    .filter(t => !curF || t.currency === curF)
+    .filter(t => !dateFrom || (t.date ?? '') >= dateFrom)
+    .filter(t => !dateTo || (t.date ?? '') <= dateTo)
+
+  const hasExtraFilter = !!(catF || curF || dateFrom || dateTo)
+
   const fmt = (n: number) => (() => { const v = Number(n) || 0; return v % 1 === 0 ? String(v) : String(parseFloat(v.toFixed(2))) })()
   const isIncome = (t: Tx) => t.type === 'deposit' || t.type === 'debt_receive'
 
@@ -108,9 +137,21 @@ export default function HistorySection() {
     <div className="section-anim">
       <div className="page-header">
         <span className="page-header-title">سجل المعاملات</span>
+        {hasExtraFilter && !loading && (
+          <button onClick={() => printTransactionsReport(filtered, 'سجل المعاملات')} style={{
+            display: 'flex', alignItems: 'center', gap: '.3rem',
+            padding: '.3rem .7rem', borderRadius: 8, border: 'none',
+            background: 'rgba(37,99,235,.4)', color: '#fff',
+            fontSize: '.75rem', fontWeight: 700, cursor: 'pointer',
+            fontFamily: 'Cairo, sans-serif',
+          }}>
+            <i className="fas fa-print" style={{ fontSize: '.7rem' }} />
+            طباعة ({filtered.length})
+          </button>
+        )}
       </div>
 
-      {/* Filter chips */}
+      {/* Type filter chips */}
       <div className="filter-row">
         {FILTERS.map(f => (
           <button key={f.key} className={`filter-chip ${filter === f.key ? 'active' : ''}`}
@@ -120,7 +161,48 @@ export default function HistorySection() {
         ))}
       </div>
 
-      <div className="tx-list" style={{ paddingTop: '.4rem' }}>
+      {/* Advanced filters */}
+      <div style={{ padding: '.1rem .75rem .5rem', display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+
+        {/* Category filter */}
+        {availableCats.length > 0 && (
+          <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>الفئة:</span>
+            <button style={chipBtn(!catF)} onClick={() => setCatF('')}>الكل</button>
+            {availableCats.map(c => (
+              <button key={c} style={chipBtn(catF === c, '#d97706')} onClick={() => setCatF(c)}>{c}</button>
+            ))}
+          </div>
+        )}
+
+        {/* Currency filter */}
+        <div style={{ display: 'flex', gap: '.3rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>العملة:</span>
+          <button style={chipBtn(!curF)} onClick={() => setCurF('')}>الكل</button>
+          {CURRENCIES.map(c => (
+            <button key={c} style={chipBtn(curF === c)} onClick={() => setCurF(c)}>
+              {CUR_LABELS[c] ?? c}
+            </button>
+          ))}
+        </div>
+
+        {/* Date range */}
+        <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>من:</span>
+          <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={dateIn} />
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>إلى:</span>
+          <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={dateIn} />
+          {(dateFrom || dateTo) && (
+            <button onClick={() => { setDateFrom(''); setDateTo('') }} style={{
+              padding: '.22rem .45rem', borderRadius: 6, border: 'none', cursor: 'pointer',
+              background: 'rgba(248,113,113,.15)', color: '#f87171',
+              fontSize: '.65rem', flexShrink: 0,
+            }}>✕</button>
+          )}
+        </div>
+      </div>
+
+      <div className="tx-list" style={{ paddingTop: '.2rem' }}>
         {loading ? (
           <div className="empty-state"><i className="fas fa-spinner fa-spin" /><p>جاري التحميل...</p></div>
         ) : filtered.length === 0 ? (
@@ -138,7 +220,9 @@ export default function HistorySection() {
                   </div>
                   <div className="tx-info">
                     <div className="tx-name">{tx.note ?? tx.category ?? cfg.label}</div>
-                    <div className="tx-date">{cfg.label} · {tx.date ?? '—'}</div>
+                    <div className="tx-date">
+                      {cfg.label}{tx.category ? ` · ${tx.category}` : ''} · {tx.date ?? '—'}
+                    </div>
                   </div>
                   <div style={{ textAlign: 'left', flexShrink: 0 }}>
                     <div className={`tx-amount ${isIncome(tx) ? 'plus' : 'minus'}`}>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import ManageCategoriesModal from '../modals/ManageCategoriesModal'
+import { printTransactionsReport } from '../lib/printStatement'
 
 interface Expense {
   id: string; category: string; amount: number; currency: string;
@@ -21,10 +22,31 @@ const CAT_ICONS: Record<string, { icon: string; bg: string; color: string }> = {
   'أخرى':      { icon: 'fa-ellipsis',       bg: '#f8fafc', color: '#64748b' },
 }
 
+const CURRENCIES = ['EGP', 'SAR', 'USD']
+const CUR_LABELS: Record<string, string> = { EGP: 'ج.م', SAR: 'ريال', USD: '$' }
+
+const chipBtn = (active: boolean, activeColor = '#2563eb'): React.CSSProperties => ({
+  padding: '.22rem .5rem', borderRadius: 20, border: 'none', cursor: 'pointer',
+  background: active ? activeColor : '#243044',
+  color: active ? '#fff' : '#94a3b8',
+  fontSize: '.68rem', fontWeight: 600, fontFamily: 'Cairo, sans-serif',
+})
+
+const dateIn: React.CSSProperties = {
+  background: '#243044', border: '1px solid rgba(255,255,255,.1)',
+  borderRadius: 8, padding: '.28rem .5rem', color: '#e2e8f0',
+  fontSize: '.72rem', outline: 'none', direction: 'ltr',
+  fontFamily: 'Cairo, sans-serif', flex: 1, minWidth: 0,
+}
+
 export default function ExpensesSection({ onAdd }: { onAdd?: () => void }) {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [manageCats, setManageCats] = useState(false)
+  const [catF, setCatF] = useState('')
+  const [curF, setCurF] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
 
   const today = new Date().toISOString().slice(0, 10)
   const month = today.slice(0, 7)
@@ -43,6 +65,16 @@ export default function ExpensesSection({ onAdd }: { onAdd?: () => void }) {
     load()
   }, [])
 
+  const availableCats = [...new Set(expenses.map(e => e.category).filter(Boolean) as string[])]
+
+  const filtered = expenses
+    .filter(e => !catF || e.category === catF)
+    .filter(e => !curF || e.currency === curF)
+    .filter(e => !dateFrom || (e.date ?? '') >= dateFrom)
+    .filter(e => !dateTo || (e.date ?? '') <= dateTo)
+
+  const hasFilter = !!(catF || curF || dateFrom || dateTo)
+
   const fmt = (n: number, cur: string) =>
     `${(() => { const v = Number(n) || 0; return v % 1 === 0 ? String(v) : String(parseFloat(v.toFixed(2))) })()} ${cur}`
 
@@ -60,11 +92,35 @@ export default function ExpensesSection({ onAdd }: { onAdd?: () => void }) {
     setExpenses(prev => prev.filter(e => e.id !== id))
   }
 
+  function printFiltered() {
+    const rows = filtered.map(e => ({
+      type: 'expense' as const,
+      amount: e.amount,
+      currency: e.currency,
+      note: e.note,
+      date: e.date,
+      category: e.category,
+    }))
+    printTransactionsReport(rows, 'تقرير المصروفات')
+  }
+
   return (
     <div className="section-anim">
       <div className="page-header">
         <span className="page-header-title">المصروفات</span>
         <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
+          {hasFilter && !loading && (
+            <button onClick={printFiltered} style={{
+              display: 'flex', alignItems: 'center', gap: '.3rem',
+              padding: '.3rem .6rem', borderRadius: 8, border: 'none',
+              background: 'rgba(37,99,235,.4)', color: '#fff',
+              fontSize: '.72rem', fontWeight: 700, cursor: 'pointer',
+              fontFamily: 'Cairo, sans-serif',
+            }}>
+              <i className="fas fa-print" style={{ fontSize: '.65rem' }} />
+              طباعة ({filtered.length})
+            </button>
+          )}
           <button onClick={() => setManageCats(true)} style={{
             display: 'flex', alignItems: 'center', gap: '.3rem',
             padding: '.3rem .7rem', borderRadius: 8, border: 'none',
@@ -98,14 +154,55 @@ export default function ExpensesSection({ onAdd }: { onAdd?: () => void }) {
         </div>
       </div>
 
+      {/* Filters */}
+      <div style={{ padding: '.5rem .8rem .2rem', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+
+        {/* Category filter */}
+        {availableCats.length > 0 && (
+          <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>الفئة:</span>
+            <button style={chipBtn(!catF, '#d97706')} onClick={() => setCatF('')}>الكل</button>
+            {availableCats.map(c => (
+              <button key={c} style={chipBtn(catF === c, '#d97706')} onClick={() => setCatF(c)}>{c}</button>
+            ))}
+          </div>
+        )}
+
+        {/* Currency filter */}
+        <div style={{ display: 'flex', gap: '.3rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>العملة:</span>
+          <button style={chipBtn(!curF)} onClick={() => setCurF('')}>الكل</button>
+          {CURRENCIES.map(c => (
+            <button key={c} style={chipBtn(curF === c)} onClick={() => setCurF(c)}>
+              {CUR_LABELS[c] ?? c}
+            </button>
+          ))}
+        </div>
+
+        {/* Date range */}
+        <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>من:</span>
+          <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={dateIn} />
+          <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>إلى:</span>
+          <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={dateIn} />
+          {(dateFrom || dateTo) && (
+            <button onClick={() => { setDateFrom(''); setDateTo('') }} style={{
+              padding: '.22rem .45rem', borderRadius: 6, border: 'none', cursor: 'pointer',
+              background: 'rgba(248,113,113,.15)', color: '#f87171',
+              fontSize: '.65rem', flexShrink: 0,
+            }}>✕</button>
+          )}
+        </div>
+      </div>
+
       {/* Expense list */}
       <div style={{ padding: '.6rem .8rem' }}>
         {loading ? (
           <div className="empty-state"><i className="fas fa-spinner fa-spin" /><p>جاري التحميل...</p></div>
-        ) : expenses.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <div className="empty-state"><i className="fas fa-receipt" /><p>لا توجد مصروفات</p></div>
         ) : (
-          expenses.map(e => {
+          filtered.map(e => {
             const ci = CAT_ICONS[e.category] ?? CAT_ICONS['أخرى']
             return (
               <div key={e.id} className="expense-item">

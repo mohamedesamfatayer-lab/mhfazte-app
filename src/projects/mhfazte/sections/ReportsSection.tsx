@@ -16,12 +16,30 @@ type DateFilter = 'all' | 'today' | 'week' | 'month' | 'custom'
 type TypeFilter = 'all' | 'deposit' | 'expense' | 'debt_payment' | 'debt_receive'
 type MainTab = 'transactions' | 'charts'
 
+const chipBtn = (active: boolean, activeColor = '#2563eb'): React.CSSProperties => ({
+  padding: '.28rem .6rem', borderRadius: 20, border: 'none', cursor: 'pointer',
+  background: active ? activeColor : '#243044',
+  color: active ? '#fff' : '#94a3b8',
+  fontSize: '.7rem', fontWeight: 600, fontFamily: 'Cairo, sans-serif',
+})
+
+const dateIn: React.CSSProperties = {
+  background: '#243044', border: '1px solid rgba(255,255,255,.1)',
+  borderRadius: 8, padding: '.28rem .5rem', color: '#e2e8f0',
+  fontSize: '.72rem', outline: 'none', direction: 'ltr',
+  fontFamily: 'Cairo, sans-serif', flex: 1, minWidth: 0,
+}
+
 export default function ReportsSection() {
   const [txs, setTxs] = useState<Tx[]>([])
   const [loading, setLoading] = useState(true)
   const [mainTab, setMainTab] = useState<MainTab>('transactions')
   const [dateF, setDateF] = useState<DateFilter>('all')
   const [typeF, setTypeF] = useState<TypeFilter>('all')
+  const [catF, setCatF] = useState('')
+  const [curF, setCurF] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [customDate, setCustomDate] = useState('')
   const [personSearch, setPersonSearch] = useState('')
   const [printingKashf, setPrintingKashf] = useState(false)
@@ -44,6 +62,10 @@ export default function ReportsSection() {
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)
   const monthStart = today.slice(0, 7) + '-01'
 
+  const availableCats = [...new Set(txs.map(t => t.category).filter(Boolean) as string[])]
+  const CURRENCIES = ['EGP', 'SAR', 'USD']
+  const CUR_LABELS: Record<string, string> = { EGP: 'ج.م', SAR: 'ريال', USD: '$' }
+
   const filtered = txs
     .filter(t => {
       if (dateF === 'today') return t.date === today
@@ -53,6 +75,10 @@ export default function ReportsSection() {
       return true
     })
     .filter(t => typeF === 'all' || t.type === typeF)
+    .filter(t => !catF || t.category === catF)
+    .filter(t => !curF || t.currency === curF)
+    .filter(t => !dateFrom || (t.date ?? '') >= dateFrom)
+    .filter(t => !dateTo || (t.date ?? '') <= dateTo)
     .filter(t => {
       if (!personSearch.trim()) return true
       const name = t.debt_name ?? t.note ?? ''
@@ -132,12 +158,14 @@ export default function ReportsSection() {
       }}>
         <span style={{ fontSize: '.9rem', fontWeight: 700, color: '#e2e8f0' }}>📊 التقارير</span>
         <button onClick={() => printTransactionsReport(filtered, 'تقرير المعاملات')} style={{
-          width: 32, height: 32, borderRadius: 8, border: 'none',
+          display: 'flex', alignItems: 'center', gap: '.3rem',
+          padding: '.3rem .65rem', borderRadius: 8, border: 'none',
           background: 'rgba(37,99,235,.4)', color: '#fff',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer', fontSize: '.85rem',
+          cursor: 'pointer', fontSize: '.78rem', fontWeight: 700,
+          fontFamily: 'Cairo, sans-serif',
         }}>
           <i className="fas fa-print" />
+          طباعة ({filtered.length})
         </button>
       </div>
 
@@ -168,13 +196,7 @@ export default function ReportsSection() {
             <div style={{ fontSize: '.7rem', color: '#94a3b8', marginBottom: '.4rem', fontWeight: 600 }}>الفترة الزمنية</div>
             <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap' }}>
               {dateChips.map(c => (
-                <button key={c.key} onClick={() => setDateF(c.key)} style={{
-                  padding: '.28rem .6rem', borderRadius: 20, border: 'none',
-                  background: dateF === c.key ? '#2563eb' : '#243044',
-                  color: dateF === c.key ? '#fff' : '#94a3b8',
-                  fontSize: '.7rem', fontWeight: 600, cursor: 'pointer',
-                  fontFamily: 'Cairo, sans-serif',
-                }}>
+                <button key={c.key} onClick={() => setDateF(c.key)} style={chipBtn(dateF === c.key)}>
                   {c.label}
                 </button>
               ))}
@@ -191,19 +213,57 @@ export default function ReportsSection() {
             )}
           </div>
 
+          {/* Date range from/to */}
+          <div style={{ padding: '.1rem .8rem .3rem' }}>
+            <div style={{ fontSize: '.7rem', color: '#94a3b8', marginBottom: '.35rem', fontWeight: 600 }}>نطاق تاريخ (من — إلى)</div>
+            <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+              <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>من:</span>
+              <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={dateIn} />
+              <span style={{ fontSize: '.62rem', color: '#64748b', flexShrink: 0 }}>إلى:</span>
+              <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={dateIn} />
+              {(dateFrom || dateTo) && (
+                <button onClick={() => { setDateFrom(''); setDateTo('') }} style={{
+                  padding: '.22rem .45rem', borderRadius: 6, border: 'none', cursor: 'pointer',
+                  background: 'rgba(248,113,113,.15)', color: '#f87171',
+                  fontSize: '.65rem', flexShrink: 0,
+                }}>✕</button>
+              )}
+            </div>
+          </div>
+
           {/* Type filter */}
-          <div style={{ padding: '.3rem .8rem .4rem' }}>
+          <div style={{ padding: '.3rem .8rem .3rem' }}>
             <div style={{ fontSize: '.7rem', color: '#94a3b8', marginBottom: '.4rem', fontWeight: 600 }}>نوع المعاملة</div>
             <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap' }}>
               {typeChips.map(c => (
-                <button key={c.key} onClick={() => setTypeF(c.key)} style={{
-                  padding: '.28rem .6rem', borderRadius: 20, border: 'none',
-                  background: typeF === c.key ? '#2563eb' : '#243044',
-                  color: typeF === c.key ? '#fff' : '#94a3b8',
-                  fontSize: '.7rem', fontWeight: 600, cursor: 'pointer',
-                  fontFamily: 'Cairo, sans-serif',
-                }}>
+                <button key={c.key} onClick={() => setTypeF(c.key)} style={chipBtn(typeF === c.key)}>
                   {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Category filter */}
+          {availableCats.length > 0 && (
+            <div style={{ padding: '.1rem .8rem .3rem' }}>
+              <div style={{ fontSize: '.7rem', color: '#94a3b8', marginBottom: '.4rem', fontWeight: 600 }}>الفئة</div>
+              <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap' }}>
+                <button onClick={() => setCatF('')} style={chipBtn(!catF)}>الكل</button>
+                {availableCats.map(c => (
+                  <button key={c} onClick={() => setCatF(c)} style={chipBtn(catF === c, '#d97706')}>{c}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Currency filter */}
+          <div style={{ padding: '.1rem .8rem .4rem' }}>
+            <div style={{ fontSize: '.7rem', color: '#94a3b8', marginBottom: '.4rem', fontWeight: 600 }}>العملة</div>
+            <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap' }}>
+              <button onClick={() => setCurF('')} style={chipBtn(!curF)}>الكل</button>
+              {CURRENCIES.map(c => (
+                <button key={c} onClick={() => setCurF(c)} style={chipBtn(curF === c)}>
+                  {CUR_LABELS[c] ?? c}
                 </button>
               ))}
             </div>
@@ -311,7 +371,7 @@ export default function ReportsSection() {
                         {tx.note ?? tx.category ?? tx.debt_name ?? typeLabel[tx.type] ?? tx.type}
                       </div>
                       <div style={{ fontSize: '.67rem', color: '#64748b', marginTop: 2 }}>
-                        {typeLabel[tx.type] ?? tx.type} · {tx.date ?? '—'}
+                        {typeLabel[tx.type] ?? tx.type}{tx.category ? ` · ${tx.category}` : ''} · {tx.date ?? '—'}
                       </div>
                     </div>
 
