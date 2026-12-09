@@ -30,7 +30,8 @@ export default function DepositModal({ onClose, onSaved }: Props) {
       const { data: acc } = await supabase.from('mhfazte_account').select('balances').eq('user_id', user.id).single()
       const balances: Record<string, number> = (acc as any)?.balances ?? {}
       balances[currency] = (balances[currency] ?? 0) + amt
-      await supabase.from('mhfazte_account').upsert({ user_id: user.id, balances }, { onConflict: 'user_id' })
+      const { error: e1 } = await supabase.from('mhfazte_account').upsert({ user_id: user.id, balances }, { onConflict: 'user_id' })
+      if (e1) { setError('خطأ في الحفظ: ' + e1.message); setLoading(false); return }
       await supabase.from('mhfazte_transactions').insert({
         user_id: user.id, type: 'deposit', amount: amt, currency, note: note || null, date,
       })
@@ -38,7 +39,8 @@ export default function DepositModal({ onClose, onSaved }: Props) {
       const { data: acc } = await supabase.from('mhfazte_account').select('custody').eq('user_id', user.id).single()
       const custody: Record<string, number> = (acc as any)?.custody ?? {}
       custody[currency] = (custody[currency] ?? 0) + amt
-      await supabase.from('mhfazte_account').upsert({ user_id: user.id, custody }, { onConflict: 'user_id' })
+      const { error: e2 } = await supabase.from('mhfazte_account').upsert({ user_id: user.id, custody }, { onConflict: 'user_id' })
+      if (e2) { setError('خطأ في حفظ العهدة: ' + e2.message); setLoading(false); return }
       await supabase.from('mhfazte_transactions').insert({
         user_id: user.id, type: 'custody_in', amount: amt, currency, note: note || null, date,
       })
