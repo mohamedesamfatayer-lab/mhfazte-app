@@ -8,12 +8,14 @@ interface Props {
   onExpense: () => void
   onDebt: (type: 'creditor' | 'debtor') => void
   onSetBalance: () => void
+  onCustody: () => void
 }
 
 const CUR_LABELS: Record<string, string> = { EGP: 'ج.م', SAR: 'ريال', USD: '$' }
 
 const ACTIONS: { key: string; label: string; icon: string; color: string }[] = [
   { key: 'deposit',       label: 'إضافة رصيد',      icon: 'fa-plus-circle',         color: '#16a34a' },
+  { key: 'custody',       label: 'استلام عهدة',      icon: 'fa-briefcase',           color: '#f59e0b' },
   { key: 'expense',       label: 'مصروف',            icon: 'fa-receipt',             color: '#dc2626' },
   { key: 'debt-creditor', label: 'دين ليا (دائن)',   icon: 'fa-hand-holding-heart',  color: '#059669' },
   { key: 'debt-debtor',   label: 'دين عليا (مدين)',  icon: 'fa-hand-holding-dollar', color: '#d97706' },
@@ -31,8 +33,9 @@ const fmt = (n: number) => {
   return v % 1 === 0 ? String(v) : String(parseFloat(v.toFixed(2)))
 }
 
-export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance }: Props) {
+export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance, onCustody }: Props) {
   const [balances, setBalances]           = useState<Record<string, number>>({})
+  const [custody, setCustody]             = useState<Record<string, number>>({})
   const [creditorTotal, setCreditorTotal] = useState<Record<string, number>>({})
   const [debtorTotal, setDebtorTotal]     = useState<Record<string, number>>({})
   const [loading, setLoading]             = useState(true)
@@ -53,11 +56,13 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return
       const [accRes, debtRes] = await Promise.all([
-        sb.from('mhfazte_account').select('balances,hidden_cards').eq('user_id', user.id).single(),
+        sb.from('mhfazte_account').select('balances,hidden_cards,custody').eq('user_id', user.id).single(),
         sb.from('mhfazte_debts').select('type,remaining,currency'),
       ])
       if (accRes.data) {
         setBalances((accRes.data as any).balances ?? {})
+        const custodyData = (accRes.data as any).custody
+        if (custodyData && typeof custodyData === 'object') setCustody(custodyData)
         const hc = (accRes.data as any).hidden_cards
         if (hc !== null && hc !== undefined && Array.isArray(hc)) {
           setHidden(new Set<string>(hc))
@@ -99,9 +104,10 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
   const toEntries = (m: Record<string, number>) =>
     Object.entries(m).filter(([, v]) => v !== 0).map(([c, v]) => ({ amt: fmt(Math.abs(v)), cur: CUR_LABELS[c] ?? c, neg: v < 0 }))
 
-  const balEntries  = toEntries(balances)
-  const credEntries = toEntries(creditorTotal)
-  const debtEntries = toEntries(debtorTotal)
+  const balEntries     = toEntries(balances)
+  const custodyEntries = toEntries(custody)
+  const credEntries    = toEntries(creditorTotal)
+  const debtEntries    = toEntries(debtorTotal)
 
   const netByCur: Record<string, number> = {}
   new Set([...Object.keys(creditorTotal), ...Object.keys(debtorTotal)]).forEach(c => {
@@ -116,6 +122,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
   function handleAction(key: string) {
     setMenuOpen(false)
     if (key === 'deposit')       onDeposit()
+    if (key === 'custody')       onCustody()
     if (key === 'expense')       onExpense()
     if (key === 'debt-creditor') onDebt('creditor')
     if (key === 'debt-debtor')   onDebt('debtor')
@@ -264,6 +271,16 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
               ضبط الرصيد
             </button>
           }
+        />
+
+        <Card
+          id="custody"
+          label="رصيد العهدة"
+          sub="رصيد منفصل عن الرصيد الشخصي"
+          icon="fa-briefcase"
+          grad="linear-gradient(135deg,#78350f,#d97706)"
+          shadow="rgba(217,119,6,.35)"
+          entries={custodyEntries}
         />
 
         <Card

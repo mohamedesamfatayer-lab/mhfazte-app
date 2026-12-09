@@ -13,7 +13,7 @@ interface Tx {
 }
 
 type DateFilter = 'all' | 'today' | 'week' | 'month' | 'custom'
-type TypeFilter = 'all' | 'deposit' | 'expense' | 'debt_payment' | 'debt_receive'
+type TypeFilter = 'all' | 'deposit' | 'expense' | 'debt_payment' | 'debt_receive' | 'custody_in' | 'custody_expense'
 type MainTab = 'transactions' | 'charts'
 
 const chipBtn = (active: boolean, activeColor = '#2563eb'): React.CSSProperties => ({
@@ -103,14 +103,17 @@ export default function ReportsSection() {
   const typeLabel: Record<string, string> = {
     deposit: 'إيداع', expense: 'مصروف', debt_payment: 'سداد دين',
     debt_receive: 'استلام دين', withdraw: 'سحب',
+    custody_in: 'استلام عهدة', custody_expense: 'مصروف عهدة',
   }
 
   const typeIcon: Record<string, { icon: string; color: string; bg: string }> = {
-    deposit:      { icon: 'fa-arrow-down', color: '#34d399', bg: 'rgba(52,211,153,.15)' },
-    withdraw:     { icon: 'fa-arrow-up', color: '#f87171', bg: 'rgba(248,113,113,.15)' },
-    expense:      { icon: 'fa-receipt', color: '#fbbf24', bg: 'rgba(251,191,36,.15)' },
-    debt_payment: { icon: 'fa-hand-holding-dollar', color: '#f87171', bg: 'rgba(248,113,113,.15)' },
-    debt_receive: { icon: 'fa-hand-holding-heart', color: '#34d399', bg: 'rgba(52,211,153,.15)' },
+    deposit:         { icon: 'fa-arrow-down',          color: '#34d399', bg: 'rgba(52,211,153,.15)' },
+    withdraw:        { icon: 'fa-arrow-up',            color: '#f87171', bg: 'rgba(248,113,113,.15)' },
+    expense:         { icon: 'fa-receipt',             color: '#fbbf24', bg: 'rgba(251,191,36,.15)' },
+    debt_payment:    { icon: 'fa-hand-holding-dollar', color: '#f87171', bg: 'rgba(248,113,113,.15)' },
+    debt_receive:    { icon: 'fa-hand-holding-heart',  color: '#34d399', bg: 'rgba(52,211,153,.15)' },
+    custody_in:      { icon: 'fa-briefcase',           color: '#f59e0b', bg: 'rgba(245,158,11,.15)' },
+    custody_expense: { icon: 'fa-briefcase',           color: '#ea580c', bg: 'rgba(234,88,12,.15)' },
   }
 
   const dateChips: { key: DateFilter; label: string }[] = [
@@ -127,6 +130,8 @@ export default function ReportsSection() {
     { key: 'expense', label: 'مصروف' },
     { key: 'debt_payment', label: 'سداد دين' },
     { key: 'debt_receive', label: 'استلام دين' },
+    { key: 'custody_in', label: 'عهدة وارد' },
+    { key: 'custody_expense', label: 'مصروف عهدة' },
   ]
 
   async function printKashf() {

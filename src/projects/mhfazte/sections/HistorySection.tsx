@@ -9,23 +9,27 @@ interface Tx {
   note: string | null; date: string | null; category: string | null;
 }
 
-type Filter = 'all' | 'deposit' | 'withdraw' | 'expense' | 'debt_payment' | 'debt_receive'
+type Filter = 'all' | 'deposit' | 'withdraw' | 'expense' | 'debt_payment' | 'debt_receive' | 'custody_in' | 'custody_expense'
 
 const typeConfig: Record<string, { label: string; color: string; cls: string; icon: string }> = {
-  deposit:      { label: 'إيداع',      color: '#059669', cls: 'income',  icon: 'fa-arrow-down' },
-  withdraw:     { label: 'سحب',        color: '#dc2626', cls: 'expense', icon: 'fa-arrow-up' },
-  expense:      { label: 'مصروف',      color: '#d97706', cls: 'warning', icon: 'fa-receipt' },
-  debt_payment: { label: 'سداد دين',   color: '#2563eb', cls: 'blue',    icon: 'fa-money-bill' },
-  debt_receive: { label: 'استلام دين', color: '#7c3aed', cls: 'purple',  icon: 'fa-hand-holding-dollar' },
+  deposit:         { label: 'إيداع',        color: '#059669', cls: 'income',  icon: 'fa-arrow-down' },
+  withdraw:        { label: 'سحب',          color: '#dc2626', cls: 'expense', icon: 'fa-arrow-up' },
+  expense:         { label: 'مصروف',        color: '#d97706', cls: 'warning', icon: 'fa-receipt' },
+  debt_payment:    { label: 'سداد دين',     color: '#2563eb', cls: 'blue',    icon: 'fa-money-bill' },
+  debt_receive:    { label: 'استلام دين',   color: '#7c3aed', cls: 'purple',  icon: 'fa-hand-holding-dollar' },
+  custody_in:      { label: 'استلام عهدة',  color: '#f59e0b', cls: 'warning', icon: 'fa-briefcase' },
+  custody_expense: { label: 'مصروف عهدة',  color: '#ea580c', cls: 'warning', icon: 'fa-briefcase' },
 }
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'الكل' },
   { key: 'deposit', label: 'إيداع' },
   { key: 'withdraw', label: 'سحب' },
-  { key: 'expense', label: 'مصروفات' },
+  { key: 'expense', label: 'مصروف' },
   { key: 'debt_payment', label: 'سداد دين' },
   { key: 'debt_receive', label: 'استلام دين' },
+  { key: 'custody_in', label: 'عهدة وارد' },
+  { key: 'custody_expense', label: 'مصروف عهدة' },
 ]
 
 const CURRENCIES = ['EGP', 'SAR', 'USD']

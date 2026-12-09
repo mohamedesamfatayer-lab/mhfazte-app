@@ -18,9 +18,10 @@ import AddExpenseModal from './modals/AddExpenseModal'
 import AddDebtModal from './modals/AddDebtModal'
 import PaymentModal from './modals/PaymentModal'
 import SetBalanceModal from './modals/SetBalanceModal'
+import CustodyDepositModal from './modals/CustodyDepositModal'
 
 type Section = 'home' | 'creditor' | 'debtor' | 'expenses' | 'history' | 'reports' | 'budget' | 'reminders' | 'recurring'
-type Modal = 'deposit' | 'expense' | 'debt-creditor' | 'debt-debtor' | 'set-balance' | null
+type Modal = 'deposit' | 'expense' | 'debt-creditor' | 'debt-debtor' | 'set-balance' | 'custody' | null
 
 interface DebtForPayment {
   id: string; name: string; remaining: number; amount: number; currency: string; subtype: string | null
@@ -435,7 +436,7 @@ export default function MhfazteView() {
           background: '#0f1a2e',
           direction: 'rtl',
         }}>
-          {active === 'home'      && <HomeSection key={refresh} onDeposit={() => setModal('deposit')} onExpense={() => setModal('expense')} onDebt={(t) => setModal(t === 'creditor' ? 'debt-creditor' : 'debt-debtor')} onSetBalance={() => setModal('set-balance')} />}
+          {active === 'home'      && <HomeSection key={refresh} onDeposit={() => setModal('deposit')} onExpense={() => setModal('expense')} onDebt={(t) => setModal(t === 'creditor' ? 'debt-creditor' : 'debt-debtor')} onSetBalance={() => setModal('set-balance')} onCustody={() => setModal('custody')} />}
           {active === 'creditor'  && <CreditorSection key={refresh} onAdd={() => setModal('debt-creditor')} onPayment={d => setPaymentDebt(d)} />}
           {active === 'debtor'    && <DebtorSection key={refresh} onAdd={() => setModal('debt-debtor')} onPayment={d => setPaymentDebt(d)} />}
           {active === 'expenses'  && <ExpensesSection key={refresh} onAdd={() => setModal('expense')} />}
@@ -449,6 +450,7 @@ export default function MhfazteView() {
 
       {/* Modals */}
       {modal === 'deposit'      && <DepositModal onClose={() => setModal(null)} onSaved={onSaved} />}
+      {modal === 'custody'      && <CustodyDepositModal onClose={() => setModal(null)} onSaved={onSaved} />}
       {modal === 'expense'      && <AddExpenseModal onClose={() => setModal(null)} onSaved={onSaved} />}
       {modal === 'set-balance'  && <SetBalanceModal onClose={() => setModal(null)} onSaved={onSaved} />}
       {(modal === 'debt-creditor' || modal === 'debt-debtor') && (

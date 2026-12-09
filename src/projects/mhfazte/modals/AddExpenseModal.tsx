@@ -19,6 +19,8 @@ const lbl: React.CSSProperties = {
   fontSize: '.68rem', color: '#8899aa', marginBottom: '.25rem', display: 'block',
 }
 
+type Source = 'personal' | 'custody'
+
 interface Props { onClose: () => void; onSaved: () => void }
 
 export default function AddExpenseModal({ onClose, onSaved }: Props) {
@@ -27,13 +29,15 @@ export default function AddExpenseModal({ onClose, onSaved }: Props) {
   useEffect(() => {
     loadCategoriesFromDB().then(setCategories)
   }, [])
-  const [category, setCategory]     = useState('')
-  const [currency, setCurrency]     = useState<Currency>('EGP')
-  const [amount, setAmount]         = useState('')
-  const [date, setDate]             = useState(new Date().toISOString().slice(0, 10))
-  const [note, setNote]             = useState('')
-  const [loading, setLoading]       = useState(false)
-  const [error, setError]           = useState('')
+
+  const [source, setSource]       = useState<Source>('personal')
+  const [category, setCategory]   = useState('')
+  const [currency, setCurrency]   = useState<Currency>('EGP')
+  const [amount, setAmount]       = useState('')
+  const [date, setDate]           = useState(new Date().toISOString().slice(0, 10))
+  const [note, setNote]           = useState('')
+  const [loading, setLoading]     = useState(false)
+  const [error, setError]         = useState('')
   const [showManage, setShowManage] = useState(false)
 
   async function save() {
@@ -46,18 +50,32 @@ export default function AddExpenseModal({ onClose, onSaved }: Props) {
 
     const amt = Number(amount)
 
+    // Record in mhfazte_expenses
     await supabase.from('mhfazte_expenses').insert({
       user_id: user.id, category, currency, amount: amt, date, note: note || null,
     })
 
-    const { data: acc } = await supabase.from('mhfazte_account').select('balances').eq('user_id', user.id).single()
-    const balances: Record<string, number> = (acc as any)?.balances ?? {}
-    balances[currency] = (balances[currency] ?? 0) - amt
-    await supabase.from('mhfazte_account').upsert({ user_id: user.id, balances }, { onConflict: 'user_id' })
+    if (source === 'personal') {
+      // Deduct from personal balance
+      const { data: acc } = await supabase.from('mhfazte_account').select('balances').eq('user_id', user.id).single()
+      const balances: Record<string, number> = (acc as any)?.balances ?? {}
+      balances[currency] = (balances[currency] ?? 0) - amt
+      await supabase.from('mhfazte_account').upsert({ user_id: user.id, balances }, { onConflict: 'user_id' })
 
-    await supabase.from('mhfazte_transactions').insert({
-      user_id: user.id, type: 'expense', amount: amt, currency, category, note: note || null, date,
-    })
+      await supabase.from('mhfazte_transactions').insert({
+        user_id: user.id, type: 'expense', amount: amt, currency, category, note: note || null, date,
+      })
+    } else {
+      // Deduct from custody balance
+      const { data: acc } = await supabase.from('mhfazte_account').select('custody').eq('user_id', user.id).single()
+      const custody: Record<string, number> = (acc as any)?.custody ?? {}
+      custody[currency] = (custody[currency] ?? 0) - amt
+      await supabase.from('mhfazte_account').upsert({ user_id: user.id, custody }, { onConflict: 'user_id' })
+
+      await supabase.from('mhfazte_transactions').insert({
+        user_id: user.id, type: 'custody_expense', amount: amt, currency, category, note: note || null, date,
+      })
+    }
 
     setLoading(false); onSaved(); onClose()
   }
@@ -73,6 +91,35 @@ export default function AddExpenseModal({ onClose, onSaved }: Props) {
 
   return (
     <ModalBase title="إضافة مصروف" onClose={onClose}>
+
+      {/* ── مصدر الصرف ── */}
+      <div style={{ marginBottom: '.85rem' }}>
+        <span style={lbl}>الصرف من</span>
+        <div style={{ display: 'flex', gap: '.4rem' }}>
+          <button onClick={() => { setSource('personal'); setCurrency('EGP') }} style={{
+            flex: 1, padding: '.45rem', borderRadius: 9, cursor: 'pointer',
+            background: source === 'personal' ? 'rgba(37,99,235,.4)' : 'rgba(255,255,255,.07)',
+            color: source === 'personal' ? '#fff' : '#94a3b8',
+            fontSize: '.8rem', fontWeight: 700, fontFamily: 'Cairo, sans-serif',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.35rem',
+            border: source === 'personal' ? '1px solid rgba(37,99,235,.5)' : '1px solid rgba(255,255,255,.1)',
+          }}>
+            <i className="fas fa-wallet" style={{ fontSize: '.75rem' }} />
+            رصيد شخصي
+          </button>
+          <button onClick={() => { setSource('custody'); setCurrency('SAR') }} style={{
+            flex: 1, padding: '.45rem', borderRadius: 9, cursor: 'pointer',
+            background: source === 'custody' ? 'rgba(245,158,11,.35)' : 'rgba(255,255,255,.07)',
+            color: source === 'custody' ? '#fff' : '#94a3b8',
+            fontSize: '.8rem', fontWeight: 700, fontFamily: 'Cairo, sans-serif',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.35rem',
+            border: source === 'custody' ? '1px solid rgba(245,158,11,.5)' : '1px solid rgba(255,255,255,.1)',
+          }}>
+            <i className="fas fa-briefcase" style={{ fontSize: '.75rem' }} />
+            من العهدة
+          </button>
+        </div>
+      </div>
 
       {/* ── الفئة ── */}
       <div style={{ marginBottom: '.7rem' }}>
@@ -91,7 +138,9 @@ export default function AddExpenseModal({ onClose, onSaved }: Props) {
           {categories.map(c => (
             <button key={c} onClick={() => setCategory(c)} style={{
               padding: '.28rem .65rem', borderRadius: 20, border: 'none',
-              background: category === c ? '#dc2626' : 'rgba(255,255,255,.08)',
+              background: category === c
+                ? (source === 'custody' ? '#f59e0b' : '#dc2626')
+                : 'rgba(255,255,255,.08)',
               color: category === c ? '#fff' : '#94a3b8',
               fontSize: '.75rem', fontWeight: 600, cursor: 'pointer',
               fontFamily: 'Cairo, sans-serif', transition: 'all .12s',
@@ -129,7 +178,9 @@ export default function AddExpenseModal({ onClose, onSaved }: Props) {
       {error && <div style={{ color: '#f87171', fontSize: '.78rem', marginBottom: '.6rem' }}>{error}</div>}
 
       <div style={{ display: 'flex', gap: '.5rem' }}>
-        <BtnPrimary onClick={save} loading={loading}>حفظ المصروف</BtnPrimary>
+        <BtnPrimary onClick={save} loading={loading}>
+          {source === 'custody' ? 'صرف من العهدة' : 'حفظ المصروف'}
+        </BtnPrimary>
         <BtnOutline onClick={onClose}>إلغاء</BtnOutline>
       </div>
     </ModalBase>
