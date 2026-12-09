@@ -56,7 +56,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
       const { data: { user } } = await sb.auth.getUser()
       if (!user) return
       const [accRes, debtRes] = await Promise.all([
-        sb.from('mhfazte_account').select('balances,hidden_cards,custody').eq('user_id', user.id).single(),
+        sb.from('mhfazte_account').select('*').eq('user_id', user.id).single(),
         sb.from('mhfazte_debts').select('type,remaining,currency'),
       ])
       if (accRes.data) {
