@@ -13,6 +13,16 @@ interface Props {
 
 const CUR_LABELS: Record<string, string> = { EGP: 'ج.م', SAR: 'ريال', USD: '$' }
 
+// ألوان هادئة للكروت: خلفية فاتحة + نص داكن من نفس اللون
+type Tone = { bg: string; fg: string; accent: string }
+const TONES: Record<'blue' | 'amber' | 'green' | 'red' | 'indigo', Tone> = {
+  blue:   { bg: 'linear-gradient(135deg,#eef4ff,#dde9fd)', fg: '#1e3a8a', accent: '#2563eb' },
+  amber:  { bg: 'linear-gradient(135deg,#fff7e8,#fdecc8)', fg: '#7a4307', accent: '#d97706' },
+  green:  { bg: 'linear-gradient(135deg,#ecfaf1,#d6f2e0)', fg: '#14532d', accent: '#16a34a' },
+  red:    { bg: 'linear-gradient(135deg,#fff0f0,#fcdede)', fg: '#7f1d1d', accent: '#dc2626' },
+  indigo: { bg: 'linear-gradient(135deg,#f1f0ff,#e2e0fb)', fg: '#312e81', accent: '#4f46e5' },
+}
+
 const ACTIONS: { key: string; label: string; icon: string; color: string }[] = [
   { key: 'deposit',       label: 'إضافة رصيد',      icon: 'fa-plus-circle',         color: '#16a34a' },
   { key: 'custody',       label: 'استلام عهدة',      icon: 'fa-briefcase',           color: '#f59e0b' },
@@ -130,18 +140,19 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
 
   // ── Shared card renderer ──────────────────────────────────────────
   function Card({
-    id, label, sub, icon, grad, shadow, entries, footer,
+    id, label, sub, icon, tone, entries, footer,
   }: {
     id: string; label: string; sub?: string; icon: string
-    grad: string; shadow: string
+    tone: Tone
     entries: { amt: string; cur: string; neg?: boolean }[]
     footer?: React.ReactNode
   }) {
     const isHidden = hidden.has(id)
     return (
       <div style={{
-        background: grad, borderRadius: 14, padding: '.9rem 1rem',
-        boxShadow: `0 4px 20px ${shadow}`, marginBottom: '.65rem',
+        background: tone.bg, borderRadius: 14, padding: '.9rem 1rem',
+        border: `1px solid ${tone.accent}33`,
+        boxShadow: '0 2px 10px rgba(0,0,0,.18)', marginBottom: '.65rem',
         direction: 'rtl',
       }}>
         {/* Header row */}
@@ -149,16 +160,16 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
             <div style={{
               width: 34, height: 34, borderRadius: 9, flexShrink: 0,
-              background: 'rgba(255,255,255,.18)',
+              background: `${tone.accent}1f`,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <i className={`fas ${icon}`} style={{ color: '#fff', fontSize: '.9rem' }} />
+              <i className={`fas ${icon}`} style={{ color: tone.accent, fontSize: '.9rem' }} />
             </div>
-            <span style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.8)', fontWeight: 600 }}>{label}</span>
+            <span style={{ fontSize: '.75rem', color: tone.fg, fontWeight: 700 }}>{label}</span>
           </div>
           <button onClick={() => toggleHide(id)} style={{
-            background: 'rgba(255,255,255,.15)', border: 'none', borderRadius: 7,
-            color: '#fff', cursor: 'pointer', padding: '.3rem .45rem', fontSize: '.78rem',
+            background: `${tone.accent}17`, border: 'none', borderRadius: 7,
+            color: tone.fg, cursor: 'pointer', padding: '.3rem .45rem', fontSize: '.78rem',
           }}>
             <i className={`fas ${isHidden ? 'fa-eye-slash' : 'fa-eye'}`} />
           </button>
@@ -166,24 +177,24 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
 
         {/* Amounts */}
         {loading ? (
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>...</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: tone.fg }}>...</div>
         ) : isHidden ? (
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'rgba(255,255,255,.5)', letterSpacing: 4 }}>••••</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: `${tone.fg}80`, letterSpacing: 4 }}>••••</div>
         ) : entries.length === 0 ? (
-          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>0</div>
+          <div style={{ fontSize: '1.4rem', fontWeight: 800, color: tone.fg }}>0</div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.3rem .9rem' }}>
             {entries.map((e, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: '.25rem' }}>
-                <span style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>{e.amt}</span>
-                <span style={{ fontSize: '.75rem', color: 'rgba(255,255,255,.8)', fontWeight: 700 }}>{e.cur}</span>
+                <span style={{ fontSize: '1.4rem', fontWeight: 800, color: tone.fg, lineHeight: 1.2 }}>{e.amt}</span>
+                <span style={{ fontSize: '.75rem', color: `${tone.fg}cc`, fontWeight: 700 }}>{e.cur}</span>
               </div>
             ))}
           </div>
         )}
 
         {/* Sub label */}
-        {sub && <div style={{ fontSize: '.63rem', color: 'rgba(255,255,255,.5)', marginTop: '.35rem' }}>{sub}</div>}
+        {sub && <div style={{ fontSize: '.63rem', color: `${tone.fg}a6`, marginTop: '.35rem' }}>{sub}</div>}
 
         {/* Footer */}
         {footer}
@@ -256,14 +267,13 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           id="balance"
           label="رصيد الحساب الحالي"
           icon="fa-vault"
-          grad="linear-gradient(135deg,#1e3a5f,#1d4ed8)"
-          shadow="rgba(29,78,216,.35)"
+          tone={TONES.blue}
           entries={balEntries}
           footer={
             <button onClick={onSetBalance} style={{
-              marginTop: '.55rem', background: 'rgba(255,255,255,.15)',
+              marginTop: '.55rem', background: 'rgba(37,99,235,.12)',
               border: 'none', borderRadius: 8, padding: '.28rem .7rem',
-              color: '#fff', fontSize: '.68rem', cursor: 'pointer',
+              color: '#1e3a8a', fontSize: '.68rem', fontWeight: 700, cursor: 'pointer',
               fontFamily: 'Cairo, sans-serif',
               display: 'flex', alignItems: 'center', gap: '.3rem',
             }}>
@@ -278,8 +288,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           label="رصيد العهدة"
           sub="رصيد منفصل عن الرصيد الشخصي"
           icon="fa-briefcase"
-          grad="linear-gradient(135deg,#78350f,#d97706)"
-          shadow="rgba(217,119,6,.35)"
+          tone={TONES.amber}
           entries={custodyEntries}
         />
 
@@ -288,8 +297,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           label="ليا دائن (الكلي)"
           sub="إجمالي ما يستحق لك من الآخرين"
           icon="fa-hand-holding-heart"
-          grad="linear-gradient(135deg,#14532d,#16a34a)"
-          shadow="rgba(22,163,74,.3)"
+          tone={TONES.green}
           entries={credEntries}
         />
 
@@ -298,8 +306,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           label="عليا مدين (الكلي)"
           sub="إجمالي ما عليك للآخرين"
           icon="fa-hand-holding-dollar"
-          grad="linear-gradient(135deg,#7f1d1d,#dc2626)"
-          shadow="rgba(220,38,38,.3)"
+          tone={TONES.red}
           entries={debtEntries}
         />
 
@@ -308,8 +315,7 @@ export default function HomeSection({ onDeposit, onExpense, onDebt, onSetBalance
           label="صافي الديون"
           sub={netEntries.length === 0 ? '' : netEntries[0]?.neg ? 'الميزان عليك' : 'الميزان لصالحك'}
           icon="fa-scale-balanced"
-          grad="linear-gradient(135deg,#1e1b4b,#4338ca)"
-          shadow="rgba(67,56,202,.3)"
+          tone={TONES.indigo}
           entries={netEntries}
         />
 
