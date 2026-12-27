@@ -26,3 +26,14 @@ export const matchesGrade = (grade: string | null | undefined, filter: string) =
 /** ترتيب بالاسم ثم بالصف (من الأصغر للأكبر) */
 export const byNameThenGrade = <T extends { name: string; grade?: string | null }>(a: T, b: T) =>
   a.name.localeCompare(b.name, 'ar') || gradeOrder(a.grade) - gradeOrder(b.grade)
+
+/** المراحل وصفوفها (لشاشة إضافة المنتج: تعليم صف أو أكثر) */
+export const STAGES: { name: string; grades: string[] }[] = [
+  { name: 'رياض الأطفال', grades: GRADES.slice(0, 2) },
+  { name: 'الابتدائي', grades: GRADES.slice(2, 8) },
+  { name: 'الإعدادي', grades: GRADES.slice(8, 11) },
+  { name: 'الثانوي', grades: GRADES.slice(11, 14) },
+]
+
+/** "الصف الأول الابتدائي" ← "الأول" */
+export const shortGrade = (g: string) => (g.startsWith('الصف ') ? g.split(' ')[1] : g)

@@ -1,8 +1,8 @@
 ﻿'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { GRADES, NO_GRADE, matchesGrade, byNameThenGrade } from '../grades'
+import { GRADES, NO_GRADE, STAGES, shortGrade, matchesGrade, byNameThenGrade } from '../grades'
 
 interface Product { id: string; sku: string; name: string; grade: string | null; barcode: string | null; author: string; qty: number; min_stock: number; cost: number; price: number; category_id: string; category_name?: string }
 interface Category { id: string; name: string }
@@ -17,8 +17,11 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
   const [editing, setEditing]     = useState<Product | null>(null)
   const [form, setForm]           = useState({ sku: '', name: '', grade: '', barcode: '', author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' })
   const [saving, setSaving]       = useState(false)
+  const [addedCount, setAddedCount] = useState(0)
+  const [selGrades, setSelGrades] = useState<string[]>([])
+  const nameRef = useRef<HTMLInputElement>(null)
 
-  async function load() {
+  async function load(): Promise<Product[]> {
     const sb = createClient()
     const [pRes, cRes] = await Promise.all([
       sb.from('maktaba_products').select('*').order('name'),
@@ -27,22 +30,24 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
     const cats: Category[] = cRes.data ?? []
     setCategories(cats)
     const catMap = Object.fromEntries(cats.map(c => [c.id, c.name]))
-    setProducts((pRes.data ?? []).map((p: any) => ({ ...p, category_name: catMap[p.category_id] ?? '' })).sort(byNameThenGrade))
+    const list: Product[] = (pRes.data ?? []).map((p: any) => ({ ...p, category_name: catMap[p.category_id] ?? '' })).sort(byNameThenGrade)
+    setProducts(list)
+    return list
   }
 
   useEffect(() => { load() }, [])
 
   // الكود التالي بالتسلسل: 0001، 0002، ... (أكبر كود رقمي موجود + 1)
-  function nextSku() {
-    const max = products.reduce((m, p) => (/^\d+$/.test(p.sku ?? '') ? Math.max(m, Number(p.sku)) : m), 0)
+  function nextSku(list: Product[] = products) {
+    const max = list.reduce((m, p) => (/^\d+$/.test(p.sku ?? '') ? Math.max(m, Number(p.sku)) : m), 0)
     return String(max + 1).padStart(4, '0')
   }
 
   // باركود داخلي EAN-13 بالتسلسل يبدأ بـ 210: 210 + 9 أرقام تسلسل + رقم تحقق
   // (الكاشير يستخدم 200 لباركوداته الداخلية، فلا يتكرر الرقم بين البرنامجين)
-  function nextBarcode() {
-    const used = new Set(products.map(p => p.barcode).filter(Boolean))
-    let seq = products.reduce((m, p) => (/^210\d{10}$/.test(p.barcode ?? '') ? Math.max(m, Number(p.barcode!.slice(3, 12))) : m), 0)
+  function nextBarcode(list: Product[] = products) {
+    const used = new Set(list.map(p => p.barcode).filter(Boolean))
+    let seq = list.reduce((m, p) => (/^210\d{10}$/.test(p.barcode ?? '') ? Math.max(m, Number(p.barcode!.slice(3, 12))) : m), 0)
     for (;;) {
       seq++
       const d = '210' + String(seq).padStart(9, '0')
@@ -52,20 +57,54 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
     }
   }
 
-  function openNew() { setEditing(null); setForm({ sku: nextSku(), name: '', grade: '', barcode: nextBarcode(), author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' }); setShowForm(true) }
+  function openNew() { setEditing(null); setAddedCount(0); setSelGrades([]); setForm({ sku: nextSku(), name: '', grade: '', barcode: nextBarcode(), author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' }); setShowForm(true) }
   function openEdit(p: Product) { setEditing(p); setForm({ sku: p.sku ?? '', name: p.name, grade: p.grade ?? '', barcode: p.barcode ?? '', author: p.author ?? '', category_id: p.category_id ?? '', qty: String(p.qty), min_stock: String(p.min_stock), cost: String(p.cost), price: String(p.price), description: '' }); setShowForm(true) }
 
   async function save() {
-    if (!form.name.trim()) return showToast('اسم المنتج مطلوب')
-    setSaving(true)
+    const name = form.name.trim()
+    if (!name) return showToast('اسم المنتج مطلوب')
+    const base = { ...form, name, qty: Number(form.qty), min_stock: Number(form.min_stock), cost: Number(form.cost), price: Number(form.price) }
     const sb = createClient()
-    // المنتج بدون كود أو باركود يأخذهما تلقائياً بالتسلسل عند الحفظ
-    const payload = { ...form, sku: form.sku.trim() || nextSku(), grade: form.grade || null, barcode: form.barcode.trim() || nextBarcode(), qty: Number(form.qty), min_stock: Number(form.min_stock), cost: Number(form.cost), price: Number(form.price) }
-    const { error } = editing
-      ? await sb.from('maktaba_products').update(payload).eq('id', editing.id)
-      : await sb.from('maktaba_products').insert(payload)
+
+    if (editing) {
+      setSaving(true)
+      // المنتج بدون كود أو باركود يأخذهما تلقائياً بالتسلسل عند الحفظ
+      const { error } = await sb.from('maktaba_products')
+        .update({ ...base, sku: form.sku.trim() || nextSku(), grade: form.grade || null, barcode: form.barcode.trim() || nextBarcode() })
+        .eq('id', editing.id)
+      setSaving(false)
+      if (error) return showToast('❌ تعذر الحفظ: ' + error.message)
+      setShowForm(false); showToast('✅ تم التحديث'); load()
+      return
+    }
+
+    // إضافة: منتج مستقل لكل صف معلَّم (بدون تعليم = منتج بدون صف)
+    const targets: (string | null)[] = selGrades.length ? GRADES.filter(g => selGrades.includes(g)) : [null]
+    const exists = (g: string | null) => products.some(p => p.name.trim() === name && (p.grade || null) === g)
+    const skipped = targets.filter(exists)
+    const todo = targets.filter(g => !exists(g))
+    if (todo.length === 0) return showToast(`⚠️ "${name}" موجود بالفعل${targets[0] ? ' لكل الصفوف المعلَّمة' : ''}`)
+    if (skipped.length && !confirm(`"${name}" موجود بالفعل لـ: ${skipped.join('، ')}\nسيُضاف للصفوف الأخرى فقط. متابعة؟`)) return
+
+    // أول صف يأخذ الكود والباركود المكتوبين، وكل صف بعده التاليين بالتسلسل
+    const work: Product[] = [...products]
+    const rows = todo.map((g, i) => {
+      const sku = (i === 0 && form.sku.trim()) || nextSku(work)
+      const barcode = (i === 0 && form.barcode.trim()) || nextBarcode(work)
+      work.push({ sku, barcode } as Product)
+      return { ...base, grade: g, sku, barcode }
+    })
+    setSaving(true)
+    const { error } = await sb.from('maktaba_products').insert(rows)
     if (error) { setSaving(false); return showToast('❌ تعذر الحفظ: ' + error.message) }
-    setSaving(false); setShowForm(false); showToast(editing ? '✅ تم التحديث' : '✅ تمت الإضافة'); load()
+
+    // الشاشة تبقى مفتوحة لمنتج جديد (نفس الصنف والصفوف) حتى الضغط على "إغلاق"
+    const list = await load()
+    setForm(p => ({ ...p, sku: nextSku(list), barcode: nextBarcode(list), name: '', author: '', qty: '0', cost: '0', price: '0', description: '' }))
+    setAddedCount(n => n + rows.length)
+    setSaving(false)
+    showToast(rows.length > 1 ? `✅ تمت إضافة "${name}" لـ ${rows.length} صفوف` : `✅ تمت إضافة "${name}"`)
+    setTimeout(() => nameRef.current?.focus(), 0)
   }
 
   async function del(id: string) {
@@ -149,10 +188,9 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
 
       {/* Form modal */}
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={e => { if (e.target === e.currentTarget) setShowForm(false) }}>
-          <div style={{ background: '#1e2d42', borderRadius: 14, padding: '1.4rem', width: '100%', maxWidth: 520, border: '1px solid rgba(255,255,255,.1)', direction: 'rtl' }}>
-            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#fff', marginBottom: '1rem' }}>{editing ? 'تعديل منتج' : 'إضافة منتج جديد'}</div>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: '#1e2d42', borderRadius: 14, padding: '1.4rem', width: '100%', maxWidth: 560, maxHeight: '94vh', overflowY: 'auto', border: '1px solid rgba(255,255,255,.1)', direction: 'rtl' }}>
+            <div style={{ fontWeight: 800, fontSize: '1rem', color: '#fff', marginBottom: '1rem' }}>{editing ? 'تعديل منتج' : 'إضافة منتج جديد'}{!editing && addedCount > 0 && <span style={{ fontSize: '.75rem', fontWeight: 600, color: '#4ade80', marginRight: '.6rem' }}>تمت إضافة {addedCount} منتج</span>}</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem', marginBottom: '.6rem' }}>
               {[
                 { label: 'الاسم *', key: 'name' }, { label: 'المؤلف', key: 'author' },
@@ -160,7 +198,7 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
               ].map(f => (
                 <div key={f.key}>
                   <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>{f.label}</div>
-                  <input value={(form as any)[f.key] ?? ''} onFocus={e => { if (f.key === 'barcode') e.target.select() }} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
+                  <input ref={f.key === 'name' ? nameRef : undefined} autoFocus={f.key === 'name' && !editing} value={(form as any)[f.key] ?? ''} onFocus={e => { if (f.key === 'barcode') e.target.select() }} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
                 </div>
               ))}
             </div>
@@ -172,15 +210,43 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
-              <div>
-                <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>الصف الدراسي</div>
-                <select value={form.grade} onChange={e => setForm(p => ({ ...p, grade: e.target.value }))} style={{ ...inp(), width: '100%' }}>
-                  <option value="">— بدون صف —</option>
-                  {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
-                  {form.grade && !GRADES.includes(form.grade) && <option value={form.grade}>{form.grade}</option>}
-                </select>
-              </div>
+              {editing && (
+                <div>
+                  <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>الصف الدراسي</div>
+                  <select value={form.grade} onChange={e => setForm(p => ({ ...p, grade: e.target.value }))} style={{ ...inp(), width: '100%' }}>
+                    <option value="">— بدون صف —</option>
+                    {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+                    {form.grade && !GRADES.includes(form.grade) && <option value={form.grade}>{form.grade}</option>}
+                  </select>
+                </div>
+              )}
             </div>
+            {!editing && (
+              <div style={{ marginBottom: '.6rem', background: '#1a2535', border: '1px solid rgba(255,255,255,.08)', borderRadius: 8, padding: '.5rem .7rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.35rem' }}>
+                  <span style={{ fontSize: '.7rem', color: '#6b7280' }}>الصفوف الدراسية — علّم صفاً أو أكثر، فيُضاف منتج مستقل لكل صف</span>
+                  {selGrades.length > 0 && <button onClick={() => setSelGrades([])} style={{ background: 'none', border: 'none', color: '#60a5fa', cursor: 'pointer', fontSize: '.7rem', fontFamily: 'Cairo,sans-serif' }}>إلغاء التعليم</button>}
+                </div>
+                {STAGES.map(st => {
+                  const all = st.grades.every(g => selGrades.includes(g))
+                  return (
+                    <div key={st.name} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.15rem .7rem', padding: '.2rem 0', fontSize: '.75rem', color: '#e2e8f0' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '.25rem', cursor: 'pointer', fontWeight: 700, minWidth: 92 }}>
+                        <input type="checkbox" checked={all} onChange={() => setSelGrades(s => all ? s.filter(g => !st.grades.includes(g)) : [...new Set([...s, ...st.grades])])} />
+                        {st.name}
+                      </label>
+                      {st.grades.map(g => (
+                        <label key={g} style={{ display: 'flex', alignItems: 'center', gap: '.2rem', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={selGrades.includes(g)} onChange={() => setSelGrades(s => s.includes(g) ? s.filter(x => x !== g) : [...s, g])} />
+                          {shortGrade(g)}
+                        </label>
+                      ))}
+                    </div>
+                  )
+                })}
+                {selGrades.length > 1 && <div style={{ fontSize: '.68rem', color: '#fcd34d', marginTop: '.3rem' }}>سيُضاف {selGrades.length} منتج بنفس الاسم والسعر والكمية، لكل منها كود وباركود. تقدر تعدّل سعر أي صف بعدها.</div>}
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '.6rem', marginBottom: '1rem' }}>
               {[
                 { label: 'الكمية', key: 'qty' }, { label: 'الحد الأدنى', key: 'min_stock' },
@@ -193,7 +259,7 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
               ))}
             </div>
             <div style={{ display: 'flex', gap: '.6rem', justifyContent: 'flex-start' }}>
-              <button onClick={() => setShowForm(false)} style={{ ...inp(), cursor: 'pointer', padding: '.45rem 1rem' }}>إلغاء</button>
+              <button onClick={() => setShowForm(false)} style={{ ...inp(), cursor: 'pointer', padding: '.45rem 1rem' }}>إغلاق</button>
               <button onClick={save} disabled={saving} style={{ background: '#16a34a', color: '#fff', border: 'none', borderRadius: 8, padding: '.45rem 1.2rem', fontSize: '.8rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'Cairo,sans-serif' }}>
                 {saving ? '...' : (editing ? 'تحديث' : 'حفظ')}
               </button>
