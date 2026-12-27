@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS maktaba_products (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   sku         text,
   name        text NOT NULL,
+  grade       text,           -- الصف الدراسي (القائمة في grades.ts)
   barcode     text,
   category_id uuid REFERENCES maktaba_categories(id) ON DELETE SET NULL,
   author      text,
@@ -35,6 +36,9 @@ CREATE TABLE IF NOT EXISTS maktaba_products (
   description text,
   created_at  timestamptz DEFAULT now()
 );
+
+-- للقواعد الموجودة قبل إضافة الصف الدراسي
+ALTER TABLE maktaba_products ADD COLUMN IF NOT EXISTS grade text;
 
 CREATE TABLE IF NOT EXISTS maktaba_customers (
   id      uuid PRIMARY KEY DEFAULT gen_random_uuid(),

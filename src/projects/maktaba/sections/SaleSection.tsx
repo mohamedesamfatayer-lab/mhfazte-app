@@ -1,9 +1,10 @@
 ﻿'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
+import { GRADES, NO_GRADE, withGrade, matchesGrade, byNameThenGrade } from '../grades'
 
-interface Product { id: string; name: string; price: number; cost: number; qty: number }
+interface Product { id: string; name: string; grade?: string | null; price: number; cost: number; qty: number }
 interface Customer { id: string; name: string }
 interface LineItem { product_id: string; product_name: string; qty: number; price: number; cost: number; total: number }
 
@@ -24,12 +25,15 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
   const [notes, setNotes]         = useState('')
   const [items, setItems]         = useState<LineItem[]>([])
   const [productSearch, setProductSearch] = useState('')
+  const [gradeFilter, setGradeFilter] = useState('')
+  const [listOpen, setListOpen] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
   const [saving, setSaving]       = useState(false)
 
   useEffect(() => {
     const sb = createClient()
     Promise.all([
-      sb.from('maktaba_products').select('id,name,price,cost,qty').order('name'),
+      sb.from('maktaba_products').select('id,name,grade,price,cost,qty').order('name'),
       sb.from('maktaba_customers').select('id,name').order('name'),
       sb.from('maktaba_settings').select('vat_pct').eq('id', 1).single(),
     ]).then(([p, c, s]) => {
@@ -47,7 +51,7 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
         updated[idx] = { ...updated[idx], qty: updated[idx].qty + 1, total: (updated[idx].qty + 1) * updated[idx].price }
         return updated
       }
-      return [...prev, { product_id: p.id, product_name: p.name, qty: 1, price: p.price, cost: p.cost, total: p.price }]
+      return [...prev, { product_id: p.id, product_name: withGrade(p.name, p.grade), qty: 1, price: p.price, cost: p.cost, total: p.price }]
     })
     setProductSearch('')
   }
@@ -97,7 +101,7 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
       setItems([]); setCustomer(''); setDiscPct(0); setApplyVat(false); setNotes('')
       setDate(new Date().toISOString().slice(0, 10)); setPayType('cash')
       // Refresh products
-      const { data: np } = await sb.from('maktaba_products').select('id,name,price,cost,qty').order('name')
+      const { data: np } = await sb.from('maktaba_products').select('id,name,grade,price,cost,qty').order('name')
       if (np) setProducts(np)
     } else {
       showToast('❌ خطأ في الحفظ')
@@ -111,7 +115,7 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
     fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style,
   })
 
-  const filteredProducts = products.filter(p => !productSearch || p.name.includes(productSearch) || String(p.id).includes(productSearch))
+  const filteredProducts = products.filter(p => matchesGrade(p.grade, gradeFilter) && (!productSearch || withGrade(p.name, p.grade).includes(productSearch) || String(p.id).includes(productSearch))).sort(byNameThenGrade)
 
   return (
     <div style={{ padding: '.9rem', direction: 'rtl' }}>
@@ -150,16 +154,24 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
 
           {/* Product search */}
           <div style={{ padding: '.6rem .8rem', borderBottom: '1px solid rgba(255,255,255,.07)', position: 'relative' }}>
-            <input value={productSearch} onChange={e => setProductSearch(e.target.value)}
-              placeholder="ابحث عن منتج لإضافته..." style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
-            {productSearch && (
+            <div style={{ display: 'flex', gap: '.5rem' }}>
+              <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); searchRef.current?.focus() }} style={{ ...inp(), width: 190, flexShrink: 0 }}>
+                <option value="">كل الصفوف</option>
+                <option value={NO_GRADE}>بدون صف</option>
+                {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+              <input ref={searchRef} value={productSearch} onChange={e => setProductSearch(e.target.value)}
+                onFocus={() => setListOpen(true)} onBlur={() => setListOpen(false)}
+                placeholder="ابحث عن منتج لإضافته..." style={{ ...inp(), flex: 1, minWidth: 0, boxSizing: 'border-box' }} />
+            </div>
+            {(productSearch || (gradeFilter && listOpen)) && (
               <div style={{ position: 'absolute', top: '100%', right: '.8rem', left: '.8rem', background: '#1a2535', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, zIndex: 50, maxHeight: 200, overflowY: 'auto' }}>
-                {filteredProducts.slice(0, 10).map(p => (
-                  <div key={p.id} onMouseDown={() => addProduct(p)} style={{ padding: '.5rem .8rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', color: '#e2e8f0', borderBottom: '1px solid rgba(255,255,255,.05)' }}
+                {filteredProducts.slice(0, gradeFilter ? 80 : 10).map(p => (
+                  <div key={p.id} onMouseDown={e => { e.preventDefault(); addProduct(p) }} style={{ padding: '.5rem .8rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', color: '#e2e8f0', borderBottom: '1px solid rgba(255,255,255,.05)' }}
                     onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(34,197,94,.1)'}
                     onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}>
                     <span style={{ color: '#22c55e' }}>{Number(p.price).toFixed(2)} ر.س</span>
-                    <span>{p.name}</span>
+                    <span>{withGrade(p.name, p.grade)}</span>
                   </div>
                 ))}
                 {filteredProducts.length === 0 && <div style={{ padding: '.6rem', color: '#475569', fontSize: '.75rem', textAlign: 'center' }}>لا توجد نتائج</div>}

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { GRADES, NO_GRADE, matchesGrade, byNameThenGrade } from '../grades'
 
-interface Product { id: string; sku: string; name: string; author: string; qty: number; min_stock: number; cost: number; price: number; category_id: string; category_name?: string }
+interface Product { id: string; sku: string; name: string; grade: string | null; barcode: string | null; author: string; qty: number; min_stock: number; cost: number; price: number; category_id: string; category_name?: string }
 interface Category { id: string; name: string }
 
 export default function ProductsSection({ showToast }: { showToast: (m: string) => void }) {
@@ -11,9 +12,10 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
   const [categories, setCategories] = useState<Category[]>([])
   const [search, setSearch]       = useState('')
   const [catFilter, setCatFilter] = useState('')
+  const [gradeFilter, setGradeFilter] = useState('')
   const [showForm, setShowForm]   = useState(false)
   const [editing, setEditing]     = useState<Product | null>(null)
-  const [form, setForm]           = useState({ sku: '', name: '', author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' })
+  const [form, setForm]           = useState({ sku: '', name: '', grade: '', barcode: '', author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' })
   const [saving, setSaving]       = useState(false)
 
   async function load() {
@@ -25,24 +27,44 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
     const cats: Category[] = cRes.data ?? []
     setCategories(cats)
     const catMap = Object.fromEntries(cats.map(c => [c.id, c.name]))
-    setProducts((pRes.data ?? []).map((p: any) => ({ ...p, category_name: catMap[p.category_id] ?? '' })))
+    setProducts((pRes.data ?? []).map((p: any) => ({ ...p, category_name: catMap[p.category_id] ?? '' })).sort(byNameThenGrade))
   }
 
   useEffect(() => { load() }, [])
 
-  function openNew() { setEditing(null); setForm({ sku: '', name: '', author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' }); setShowForm(true) }
-  function openEdit(p: Product) { setEditing(p); setForm({ sku: p.sku ?? '', name: p.name, author: p.author ?? '', category_id: p.category_id ?? '', qty: String(p.qty), min_stock: String(p.min_stock), cost: String(p.cost), price: String(p.price), description: '' }); setShowForm(true) }
+  // الكود التالي بالتسلسل: 0001، 0002، ... (أكبر كود رقمي موجود + 1)
+  function nextSku() {
+    const max = products.reduce((m, p) => (/^\d+$/.test(p.sku ?? '') ? Math.max(m, Number(p.sku)) : m), 0)
+    return String(max + 1).padStart(4, '0')
+  }
+
+  // باركود داخلي EAN-13 بالتسلسل يبدأ بـ 210: 210 + 9 أرقام تسلسل + رقم تحقق
+  // (الكاشير يستخدم 200 لباركوداته الداخلية، فلا يتكرر الرقم بين البرنامجين)
+  function nextBarcode() {
+    const used = new Set(products.map(p => p.barcode).filter(Boolean))
+    let seq = products.reduce((m, p) => (/^210\d{10}$/.test(p.barcode ?? '') ? Math.max(m, Number(p.barcode!.slice(3, 12))) : m), 0)
+    for (;;) {
+      seq++
+      const d = '210' + String(seq).padStart(9, '0')
+      const sum = [...d].reduce((a, c, i) => a + Number(c) * (i % 2 === 0 ? 1 : 3), 0)
+      const code = d + ((10 - (sum % 10)) % 10)
+      if (!used.has(code)) return code
+    }
+  }
+
+  function openNew() { setEditing(null); setForm({ sku: nextSku(), name: '', grade: '', barcode: nextBarcode(), author: '', category_id: '', qty: '0', min_stock: '5', cost: '0', price: '0', description: '' }); setShowForm(true) }
+  function openEdit(p: Product) { setEditing(p); setForm({ sku: p.sku ?? '', name: p.name, grade: p.grade ?? '', barcode: p.barcode ?? '', author: p.author ?? '', category_id: p.category_id ?? '', qty: String(p.qty), min_stock: String(p.min_stock), cost: String(p.cost), price: String(p.price), description: '' }); setShowForm(true) }
 
   async function save() {
     if (!form.name.trim()) return showToast('اسم المنتج مطلوب')
     setSaving(true)
     const sb = createClient()
-    const payload = { ...form, qty: Number(form.qty), min_stock: Number(form.min_stock), cost: Number(form.cost), price: Number(form.price) }
-    if (editing) {
-      await sb.from('maktaba_products').update(payload).eq('id', editing.id)
-    } else {
-      await sb.from('maktaba_products').insert(payload)
-    }
+    // المنتج بدون كود أو باركود يأخذهما تلقائياً بالتسلسل عند الحفظ
+    const payload = { ...form, sku: form.sku.trim() || nextSku(), grade: form.grade || null, barcode: form.barcode.trim() || nextBarcode(), qty: Number(form.qty), min_stock: Number(form.min_stock), cost: Number(form.cost), price: Number(form.price) }
+    const { error } = editing
+      ? await sb.from('maktaba_products').update(payload).eq('id', editing.id)
+      : await sb.from('maktaba_products').insert(payload)
+    if (error) { setSaving(false); return showToast('❌ تعذر الحفظ: ' + error.message) }
     setSaving(false); setShowForm(false); showToast(editing ? '✅ تم التحديث' : '✅ تمت الإضافة'); load()
   }
 
@@ -53,8 +75,9 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
   }
 
   const filtered = products.filter(p =>
-    (!search || p.name.includes(search) || (p.sku ?? '').includes(search)) &&
-    (!catFilter || p.category_id === catFilter)
+    (!search || p.name.includes(search) || (p.grade ?? '').includes(search) || (p.sku ?? '').includes(search) || (p.barcode ?? '').includes(search)) &&
+    (!catFilter || p.category_id === catFilter) &&
+    matchesGrade(p.grade, gradeFilter)
   )
 
   const inp = (style?: any) => ({
@@ -79,6 +102,11 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
           <option value="">كل الأصناف</option>
           {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        <select value={gradeFilter} onChange={e => setGradeFilter(e.target.value)} style={inp()}>
+          <option value="">كل الصفوف</option>
+          <option value={NO_GRADE}>بدون صف</option>
+          {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+        </select>
       </div>
 
       {/* Table */}
@@ -86,7 +114,7 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.75rem' }}>
           <thead>
             <tr style={{ background: 'rgba(255,255,255,.04)' }}>
-              {['الكود','الاسم','المؤلف','الصنف','المخزون','سعر التكلفة','سعر البيع','إجراءات'].map(h => (
+              {['الكود','الاسم','الصف','المؤلف','الصنف','المخزون','سعر التكلفة','سعر البيع','إجراءات'].map(h => (
                 <th key={h} style={{ padding: '.6rem .8rem', color: '#475569', fontWeight: 700, textAlign: 'right', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
@@ -96,6 +124,7 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
               <tr key={p.id} style={{ borderTop: '1px solid rgba(255,255,255,.04)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,.02)' }}>
                 <td style={{ padding: '.55rem .8rem', color: '#475569' }}>{p.sku || '—'}</td>
                 <td style={{ padding: '.55rem .8rem', color: '#e2e8f0', fontWeight: 600 }}>{p.name}</td>
+                <td style={{ padding: '.55rem .8rem', color: '#fcd34d', whiteSpace: 'nowrap' }}>{p.grade || '—'}</td>
                 <td style={{ padding: '.55rem .8rem', color: '#94a3b8' }}>{p.author || '—'}</td>
                 <td style={{ padding: '.55rem .8rem', color: '#a3e635' }}>{p.category_name || '—'}</td>
                 <td style={{ padding: '.55rem .8rem' }}>
@@ -112,7 +141,7 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={8} style={{ padding: '2.5rem', textAlign: 'center', color: '#374151' }}>لا توجد منتجات</td></tr>
+              <tr><td colSpan={9} style={{ padding: '2.5rem', textAlign: 'center', color: '#374151' }}>لا توجد منتجات</td></tr>
             )}
           </tbody>
         </table>
@@ -131,16 +160,26 @@ export default function ProductsSection({ showToast }: { showToast: (m: string) 
               ].map(f => (
                 <div key={f.key}>
                   <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>{f.label}</div>
-                  <input value={(form as any)[f.key] ?? ''} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
+                  <input value={(form as any)[f.key] ?? ''} onFocus={e => { if (f.key === 'barcode') e.target.select() }} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
                 </div>
               ))}
             </div>
-            <div style={{ marginBottom: '.6rem' }}>
-              <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>الصنف</div>
-              <select value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} style={{ ...inp(), width: '100%' }}>
-                <option value="">— بدون صنف —</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem', marginBottom: '.6rem' }}>
+              <div>
+                <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>الصنف</div>
+                <select value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} style={{ ...inp(), width: '100%' }}>
+                  <option value="">— بدون صنف —</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.3rem' }}>الصف الدراسي</div>
+                <select value={form.grade} onChange={e => setForm(p => ({ ...p, grade: e.target.value }))} style={{ ...inp(), width: '100%' }}>
+                  <option value="">— بدون صف —</option>
+                  {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
+                  {form.grade && !GRADES.includes(form.grade) && <option value={form.grade}>{form.grade}</option>}
+                </select>
+              </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '.6rem', marginBottom: '1rem' }}>
               {[
