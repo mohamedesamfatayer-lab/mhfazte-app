@@ -74,8 +74,8 @@ export default function MaktabaView() {
   return (
     <div style={{
       minHeight: '100dvh', display: 'flex', direction: 'rtl',
-      background: '#0f1a2e', fontFamily: "'Cairo', system-ui, sans-serif",
-      color: '#e2e8f0',
+      background: '#eef2f7', fontFamily: "'Cairo', system-ui, sans-serif",
+      color: '#1e293b',
     }}>
       {/* Mobile backdrop */}
       {sidebarOpen && (
@@ -87,7 +87,7 @@ export default function MaktabaView() {
       {/* ══ Sidebar ══ */}
       <aside style={{
         width: 240, minWidth: 240, height: '100dvh',
-        background: '#0d1521', display: 'flex', flexDirection: 'column',
+        background: '#0d1521', color: '#e2e8f0', display: 'flex', flexDirection: 'column',
         borderLeft: '1px solid rgba(255,255,255,.06)', overflowY: 'auto',
         position: 'fixed' as const,
         top: 0, right: 0, bottom: 0,
@@ -171,27 +171,27 @@ export default function MaktabaView() {
       <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
         {/* Breadcrumb */}
         <div style={{
-          background: '#0d1521', borderBottom: '1px solid rgba(255,255,255,.06)',
+          background: '#ffffff', borderBottom: '1px solid rgba(15,23,42,.1)',
           padding: '.6rem 1rem', display: 'flex', alignItems: 'center', gap: '.6rem',
           position: 'sticky', top: 0, zIndex: 10,
           direction: 'rtl',
         }}>
           <button onClick={() => setSidebarOpen(o => !o)} style={{
-            background: 'rgba(255,255,255,.06)', border: 'none', borderRadius: 7,
-            color: '#8899aa', cursor: 'pointer', padding: '.3rem .55rem', fontSize: '1rem',
+            background: 'rgba(15,23,42,.06)', border: 'none', borderRadius: 7,
+            color: '#334155', cursor: 'pointer', padding: '.3rem .55rem', fontSize: '1rem',
           }}>
             <i className="fas fa-bars" />
           </button>
-          <span style={{ fontSize: '.83rem', color: '#8899aa', flex: 1 }}>{SECTION_LABELS[active]}</span>
+          <span style={{ fontSize: '.92rem', fontWeight: 700, color: '#1e293b', flex: 1 }}>{SECTION_LABELS[active]}</span>
           {active !== 'dashboard' && (
             <button onClick={() => setActive('dashboard')} style={{
-              background: 'rgba(255,255,255,.06)', border: 'none', borderRadius: 7,
-              color: '#8899aa', cursor: 'pointer', padding: '.3rem .55rem', fontSize: '.85rem',
+              background: 'rgba(15,23,42,.06)', border: 'none', borderRadius: 7,
+              color: '#334155', cursor: 'pointer', padding: '.3rem .55rem', fontSize: '.85rem',
               display: 'flex', alignItems: 'center', gap: '.3rem', fontFamily: 'Cairo, sans-serif',
               flexShrink: 0,
             }}>
               <i className="fas fa-arrow-right" style={{ fontSize: '.75rem' }} />
-              <span style={{ fontSize: '.75rem', fontWeight: 600 }}>رجوع</span>
+              <span style={{ fontSize: '.82rem', fontWeight: 600 }}>رجوع</span>
             </button>
           )}
         </div>
@@ -218,7 +218,7 @@ export default function MaktabaView() {
           background: '#14532d', border: '1px solid rgba(34,197,94,.3)',
           color: '#bbf7d0', borderRadius: 10, padding: '.6rem 1.4rem',
           fontSize: '.82rem', fontWeight: 600, zIndex: 9999,
-          boxShadow: '0 8px 24px rgba(0,0,0,.5)', fontFamily: 'Cairo, sans-serif',
+          boxShadow: '0 8px 24px rgba(15,23,42,.25)', fontFamily: 'Cairo, sans-serif',
         }}>{toast}</div>
       )}
     </div>

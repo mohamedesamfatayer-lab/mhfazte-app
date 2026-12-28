@@ -35,54 +35,54 @@ export default function PurchaseLogSection({ onNav }: { onNav: (s: Section) => v
 
   const fmt = (n: number) => (() => { const v = Number(n) || 0; return v % 1 === 0 ? String(v) : String(parseFloat(v.toFixed(2))) })()
   const filtered = invoices.filter(i => !search || i.num.includes(search) || (i.party_name ?? '').includes(search))
-  const inp = (style?: any) => ({ background: '#1a2535', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, padding: '.4rem .7rem', color: '#e2e8f0', fontSize: '.78rem', fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style })
+  const inp = (style?: any) => ({ background: '#ffffff', border: '1px solid rgba(15,23,42,.22)', borderRadius: 8, padding: '.4rem .7rem', color: '#1e293b', fontSize: '.85rem', fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style })
 
   return (
     <div style={{ padding: '.9rem', direction: 'rtl' }}>
       <div style={{ display: 'flex', gap: '.6rem', marginBottom: '.9rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="رقم الفاتورة أو اسم المورد..." style={{ ...inp(), flex: 1, minWidth: 160 }} />
         <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={inp()} />
-        <span style={{ color: '#475569', fontSize: '.75rem' }}>إلى</span>
+        <span style={{ color: '#64748b', fontSize: '.82rem' }}>إلى</span>
         <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={inp()} />
-        <button onClick={() => { setDateFrom(''); setDateTo(''); setSearch('') }} style={{ ...inp(), cursor: 'pointer', color: '#94a3b8' }}>مسح</button>
-        <button onClick={() => onNav('purchase')} style={{ background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: 8, padding: '.4rem .9rem', fontSize: '.78rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'Cairo,sans-serif' }}>
+        <button onClick={() => { setDateFrom(''); setDateTo(''); setSearch('') }} style={{ ...inp(), cursor: 'pointer', color: '#475569' }}>مسح</button>
+        <button onClick={() => onNav('purchase')} style={{ background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: 8, padding: '.4rem .9rem', fontSize: '.85rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'Cairo,sans-serif' }}>
           <i className="fas fa-plus" style={{ marginLeft: '.3rem' }} />فاتورة جديدة
         </button>
       </div>
 
-      <div style={{ background: '#1e2d42', borderRadius: 12, border: '1px solid rgba(255,255,255,.07)', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.75rem' }}>
+      <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid rgba(15,23,42,.1)', overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.82rem' }}>
           <thead>
-            <tr style={{ background: 'rgba(255,255,255,.04)' }}>
+            <tr style={{ background: 'rgba(15,23,42,.05)' }}>
               {['رقم الفاتورة','المورد','التاريخ','الإجمالي','طريقة الدفع'].map(h => (
-                <th key={h} style={{ padding: '.6rem .8rem', color: '#475569', textAlign: 'right' }}>{h}</th>
+                <th key={h} style={{ padding: '.6rem .8rem', color: '#64748b', textAlign: 'right' }}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={5} style={{ padding: '2rem', textAlign: 'center', color: '#475569' }}>جاري التحميل...</td></tr>
+            {loading ? <tr><td colSpan={5} style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>جاري التحميل...</td></tr>
               : filtered.map((inv, i) => (
                 <>
-                  <tr key={inv.id} style={{ borderTop: '1px solid rgba(255,255,255,.04)', background: i % 2 === 0 ? 'transparent' : 'rgba(255,255,255,.02)', cursor: 'pointer' }}
+                  <tr key={inv.id} style={{ borderTop: '1px solid rgba(15,23,42,.05)', background: i % 2 === 0 ? 'transparent' : 'rgba(15,23,42,.025)', cursor: 'pointer' }}
                     onClick={() => expanded === inv.id ? setExpanded(null) : loadItems(inv.id)}>
-                    <td style={{ padding: '.55rem .8rem', color: '#60a5fa', fontWeight: 700 }}>{inv.num}</td>
-                    <td style={{ padding: '.55rem .8rem', color: '#e2e8f0' }}>{inv.party_name ?? '—'}</td>
-                    <td style={{ padding: '.55rem .8rem', color: '#475569' }}>{inv.date}</td>
-                    <td style={{ padding: '.55rem .8rem', color: '#93c5fd', fontWeight: 700 }}>{fmt(inv.net_total)} ر.س</td>
-                    <td style={{ padding: '.55rem .8rem', color: '#94a3b8' }}>{{ cash: 'نقدي', credit: 'آجل', transfer: 'تحويل' }[inv.payment_type as string] ?? inv.payment_type}</td>
+                    <td style={{ padding: '.55rem .8rem', color: '#2563eb', fontWeight: 700 }}>{inv.num}</td>
+                    <td style={{ padding: '.55rem .8rem', color: '#1e293b' }}>{inv.party_name ?? '—'}</td>
+                    <td style={{ padding: '.55rem .8rem', color: '#64748b' }}>{inv.date}</td>
+                    <td style={{ padding: '.55rem .8rem', color: '#1d4ed8', fontWeight: 700 }}>{fmt(inv.net_total)} ر.س</td>
+                    <td style={{ padding: '.55rem .8rem', color: '#475569' }}>{{ cash: 'نقدي', credit: 'آجل', transfer: 'تحويل' }[inv.payment_type as string] ?? inv.payment_type}</td>
                   </tr>
                   {expanded === inv.id && (
                     <tr key={`${inv.id}-d`}><td colSpan={5} style={{ padding: 0 }}>
-                      <div style={{ background: '#131f30', padding: '.7rem 1rem' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.72rem' }}>
-                          <thead><tr>{['المنتج','الكمية','سعر الشراء','الإجمالي'].map(h => <th key={h} style={{ padding: '.35rem .6rem', color: '#475569', textAlign: 'right' }}>{h}</th>)}</tr></thead>
+                      <div style={{ background: '#f8fafc', padding: '.7rem 1rem' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.8rem' }}>
+                          <thead><tr>{['المنتج','الكمية','سعر الشراء','الإجمالي'].map(h => <th key={h} style={{ padding: '.35rem .6rem', color: '#64748b', textAlign: 'right' }}>{h}</th>)}</tr></thead>
                           <tbody>
                             {(items[inv.id] ?? []).map((it: any) => (
-                              <tr key={it.id} style={{ borderTop: '1px solid rgba(255,255,255,.04)' }}>
-                                <td style={{ padding: '.35rem .6rem', color: '#bfdbfe' }}>{it.product_name}</td>
-                                <td style={{ padding: '.35rem .6rem', color: '#94a3b8' }}>{it.qty}</td>
-                                <td style={{ padding: '.35rem .6rem', color: '#94a3b8' }}>{fmt(it.price)}</td>
-                                <td style={{ padding: '.35rem .6rem', color: '#93c5fd', fontWeight: 700 }}>{fmt(it.total)} ر.س</td>
+                              <tr key={it.id} style={{ borderTop: '1px solid rgba(15,23,42,.05)' }}>
+                                <td style={{ padding: '.35rem .6rem', color: '#1e293b' }}>{it.product_name}</td>
+                                <td style={{ padding: '.35rem .6rem', color: '#475569' }}>{it.qty}</td>
+                                <td style={{ padding: '.35rem .6rem', color: '#475569' }}>{fmt(it.price)}</td>
+                                <td style={{ padding: '.35rem .6rem', color: '#1d4ed8', fontWeight: 700 }}>{fmt(it.total)} ر.س</td>
                               </tr>
                             ))}
                           </tbody>
@@ -92,7 +92,7 @@ export default function PurchaseLogSection({ onNav }: { onNav: (s: Section) => v
                   )}
                 </>
               ))}
-            {!loading && filtered.length === 0 && <tr><td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: '#374151' }}>لا توجد فواتير مشتريات</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td colSpan={5} style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b' }}>لا توجد فواتير مشتريات</td></tr>}
           </tbody>
         </table>
       </div>

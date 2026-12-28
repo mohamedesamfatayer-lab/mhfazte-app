@@ -19,7 +19,7 @@ export default function SettingsSection({ showToast }: { showToast: (m: string) 
     setSaving(false); showToast('✅ تم حفظ الإعدادات')
   }
 
-  const inp = (style?: any) => ({ background: '#1a2535', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, padding: '.5rem .75rem', color: '#e2e8f0', fontSize: '.82rem', fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style })
+  const inp = (style?: any) => ({ background: '#ffffff', border: '1px solid rgba(15,23,42,.22)', borderRadius: 8, padding: '.5rem .75rem', color: '#1e293b', fontSize: '.9rem', fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style })
 
   const fields = [
     { label: 'اسم المكتبة', key: 'store_name', type: 'text' },
@@ -32,8 +32,8 @@ export default function SettingsSection({ showToast }: { showToast: (m: string) 
 
   return (
     <div style={{ padding: '.9rem', direction: 'rtl', maxWidth: 560 }}>
-      <div style={{ background: '#1e2d42', borderRadius: 12, border: '1px solid rgba(255,255,255,.07)', padding: '1.4rem' }}>
-        <div style={{ fontWeight: 800, color: '#e2e8f0', fontSize: '.95rem', marginBottom: '1.1rem' }}>
+      <div style={{ background: '#ffffff', borderRadius: 12, border: '1px solid rgba(15,23,42,.1)', padding: '1.4rem' }}>
+        <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '.95rem', marginBottom: '1.1rem' }}>
           <i className="fas fa-gear" style={{ color: '#64748b', marginLeft: '.5rem' }} />
           إعدادات المكتبة
         </div>
@@ -41,13 +41,13 @@ export default function SettingsSection({ showToast }: { showToast: (m: string) 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.7rem', marginBottom: '1rem' }}>
           {fields.map(f => (
             <div key={f.key} style={{ gridColumn: f.key === 'address' ? 'span 2' : undefined }}>
-              <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.28rem' }}>{f.label}</div>
+              <div style={{ fontSize: '.78rem', color: '#475569', marginBottom: '.28rem' }}>{f.label}</div>
               <input type={f.type} value={(form as any)[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
                 style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
             </div>
           ))}
           <div>
-            <div style={{ fontSize: '.7rem', color: '#6b7280', marginBottom: '.28rem' }}>العملة</div>
+            <div style={{ fontSize: '.78rem', color: '#475569', marginBottom: '.28rem' }}>العملة</div>
             <select value={form.currency} onChange={e => setForm(p => ({ ...p, currency: e.target.value }))} style={{ ...inp(), width: '100%' }}>
               <option value="SAR">ريال سعودي (ر.س)</option>
               <option value="EGP">جنيه مصري (ج.م)</option>

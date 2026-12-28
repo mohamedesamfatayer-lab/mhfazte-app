@@ -24,10 +24,8 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
   const [applyVat, setApplyVat]   = useState(false)
   const [notes, setNotes]         = useState('')
   const [items, setItems]         = useState<LineItem[]>([])
-  const [productSearch, setProductSearch] = useState('')
   const [gradeFilter, setGradeFilter] = useState('')
-  const [listOpen, setListOpen] = useState(false)
-  const searchRef = useRef<HTMLInputElement>(null)
+  const pickRef = useRef<HTMLSelectElement>(null)
   const [saving, setSaving]       = useState(false)
 
   useEffect(() => {
@@ -43,17 +41,13 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
     })
   }, [])
 
+  // المنتج يُضاف مرة واحدة فقط؛ لو اختير مرة ثانية ننبّه بدل إضافته مكرراً
   function addProduct(p: Product) {
-    setItems(prev => {
-      const idx = prev.findIndex(i => i.product_id === p.id)
-      if (idx >= 0) {
-        const updated = [...prev]
-        updated[idx] = { ...updated[idx], qty: updated[idx].qty + 1, total: (updated[idx].qty + 1) * updated[idx].price }
-        return updated
-      }
-      return [...prev, { product_id: p.id, product_name: withGrade(p.name, p.grade), qty: 1, price: p.price, cost: p.cost, total: p.price }]
-    })
-    setProductSearch('')
+    if (items.some(i => i.product_id === p.id)) {
+      showToast('هذا المنتج موجود في الفاتورة، عدّل كميته من الجدول')
+      return
+    }
+    setItems(prev => [...prev, { product_id: p.id, product_name: withGrade(p.name, p.grade), qty: 1, price: p.price, cost: p.cost, total: p.price }])
   }
 
   function updateItem(idx: number, key: 'qty' | 'price', val: number) {
@@ -110,101 +104,93 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
   }
 
   const inp = (style?: any) => ({
-    background: '#1a2535', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8,
-    padding: '.45rem .7rem', color: '#e2e8f0', fontSize: '.8rem',
+    background: '#ffffff', border: '1px solid rgba(15,23,42,.22)', borderRadius: 8,
+    padding: '.45rem .7rem', color: '#1e293b', fontSize: '.88rem',
     fontFamily: 'Cairo,sans-serif', direction: 'rtl' as const, ...style,
   })
 
-  const filteredProducts = products.filter(p => matchesGrade(p.grade, gradeFilter) && (!productSearch || withGrade(p.name, p.grade).includes(productSearch) || String(p.id).includes(productSearch))).sort(byNameThenGrade)
+  const pickList = products.filter(p => matchesGrade(p.grade, gradeFilter)).sort(byNameThenGrade)
+  const added = new Set(items.map(i => i.product_id))
+  // عند اختيار صف معيّن يظهر اسم المنتج فقط، وإلا الاسم مع الصف
+  const pickLabel = (p: Product) => (gradeFilter && gradeFilter !== NO_GRADE ? p.name : withGrade(p.name, p.grade))
 
   return (
     <div style={{ padding: '.9rem', direction: 'rtl' }}>
       <div style={{ display: 'flex', gap: '.9rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
 
         {/* Left: invoice form */}
-        <div style={{ flex: '2 1 420px', background: '#1e2d42', borderRadius: 12, border: '1px solid rgba(255,255,255,.07)', overflow: 'hidden' }}>
+        <div style={{ flex: '2 1 420px', background: '#ffffff', borderRadius: 12, border: '1px solid rgba(15,23,42,.1)', overflow: 'hidden' }}>
           {/* Header */}
-          <div style={{ padding: '.7rem 1rem', borderBottom: '1px solid rgba(255,255,255,.07)', background: 'rgba(34,197,94,.08)' }}>
-            <div style={{ fontWeight: 800, color: '#22c55e', fontSize: '.9rem' }}>
+          <div style={{ padding: '.7rem 1rem', borderBottom: '1px solid rgba(15,23,42,.1)', background: 'rgba(34,197,94,.08)' }}>
+            <div style={{ fontWeight: 800, color: '#16a34a', fontSize: '.9rem' }}>
               <i className="fas fa-file-invoice-dollar" style={{ marginLeft: '.5rem' }} />
               فاتورة مبيعات جديدة
             </div>
           </div>
 
           {/* Fields row */}
-          <div style={{ padding: '.8rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '.6rem', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+          <div style={{ padding: '.8rem', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '.6rem', borderBottom: '1px solid rgba(15,23,42,.1)' }}>
             <div>
-              <div style={{ fontSize: '.68rem', color: '#6b7280', marginBottom: '.25rem' }}>العميل</div>
+              <div style={{ fontSize: '.76rem', color: '#475569', marginBottom: '.25rem' }}>العميل</div>
               <select value={customer} onChange={e => setCustomer(e.target.value)} style={{ ...inp(), width: '100%' }}>
                 <option value="">عميل نقدي عام</option>
                 {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
-              <div style={{ fontSize: '.68rem', color: '#6b7280', marginBottom: '.25rem' }}>التاريخ</div>
+              <div style={{ fontSize: '.76rem', color: '#475569', marginBottom: '.25rem' }}>التاريخ</div>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
             </div>
             <div>
-              <div style={{ fontSize: '.68rem', color: '#6b7280', marginBottom: '.25rem' }}>طريقة الدفع</div>
+              <div style={{ fontSize: '.76rem', color: '#475569', marginBottom: '.25rem' }}>طريقة الدفع</div>
               <select value={payType} onChange={e => setPayType(e.target.value)} style={{ ...inp(), width: '100%' }}>
                 {PAY_TYPES.map(p => <option key={p.v} value={p.v}>{p.l}</option>)}
               </select>
             </div>
           </div>
 
-          {/* Product search */}
-          <div style={{ padding: '.6rem .8rem', borderBottom: '1px solid rgba(255,255,255,.07)', position: 'relative' }}>
-            <div style={{ display: 'flex', gap: '.5rem' }}>
-              <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); searchRef.current?.focus() }} style={{ ...inp(), width: 190, flexShrink: 0 }}>
+          {/* Product picker */}
+          <div style={{ padding: '.6rem .8rem', borderBottom: '1px solid rgba(15,23,42,.1)' }}>
+            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+              <select value={gradeFilter} onChange={e => { setGradeFilter(e.target.value); pickRef.current?.focus() }} style={{ ...inp(), width: 190, flexShrink: 0 }}>
                 <option value="">كل الصفوف</option>
                 <option value={NO_GRADE}>بدون صف</option>
                 {GRADES.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
-              <input ref={searchRef} value={productSearch} onChange={e => setProductSearch(e.target.value)}
-                onFocus={() => setListOpen(true)} onBlur={() => setListOpen(false)}
-                placeholder="ابحث عن منتج لإضافته..." style={{ ...inp(), flex: 1, minWidth: 0, boxSizing: 'border-box' }} />
+              <select ref={pickRef} value="" onChange={e => { const p = products.find(x => x.id === e.target.value); if (p) addProduct(p) }}
+                style={{ ...inp(), width: 340, maxWidth: '100%' }}>
+                <option value="">— اختر المنتج ({pickList.length}) —</option>
+                {pickList.map(p => <option key={p.id} value={p.id}>{added.has(p.id) ? '✓ ' : ''}{pickLabel(p)}</option>)}
+              </select>
             </div>
-            {(productSearch || (gradeFilter && listOpen)) && (
-              <div style={{ position: 'absolute', top: '100%', right: '.8rem', left: '.8rem', background: '#1a2535', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8, zIndex: 50, maxHeight: 200, overflowY: 'auto' }}>
-                {filteredProducts.slice(0, gradeFilter ? 80 : 10).map(p => (
-                  <div key={p.id} onMouseDown={e => { e.preventDefault(); addProduct(p) }} style={{ padding: '.5rem .8rem', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', color: '#e2e8f0', borderBottom: '1px solid rgba(255,255,255,.05)' }}
-                    onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = 'rgba(34,197,94,.1)'}
-                    onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'transparent'}>
-                    <span style={{ color: '#22c55e' }}>{Number(p.price).toFixed(2)} ر.س</span>
-                    <span>{withGrade(p.name, p.grade)}</span>
-                  </div>
-                ))}
-                {filteredProducts.length === 0 && <div style={{ padding: '.6rem', color: '#475569', fontSize: '.75rem', textAlign: 'center' }}>لا توجد نتائج</div>}
-              </div>
-            )}
           </div>
 
           {/* Items table */}
           <div style={{ minHeight: 180 }}>
             {items.length === 0 ? (
-              <div style={{ padding: '2.5rem', textAlign: 'center', color: '#374151', fontSize: '.8rem' }}>ابحث عن منتج لإضافته للفاتورة</div>
+              <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b', fontSize: '.88rem' }}>اختر منتجاً من القائمة لإضافته للفاتورة</div>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.75rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.82rem' }}>
                 <thead>
-                  <tr style={{ background: 'rgba(255,255,255,.04)' }}>
+                  <tr style={{ background: 'rgba(15,23,42,.05)' }}>
                     {['المنتج','الكمية','السعر','الإجمالي',''].map(h => (
-                      <th key={h} style={{ padding: '.5rem .7rem', color: '#475569', textAlign: 'right' }}>{h}</th>
+                      <th key={h} style={{ padding: '.5rem .7rem', color: '#64748b', textAlign: 'right' }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item, idx) => (
-                    <tr key={idx} style={{ borderTop: '1px solid rgba(255,255,255,.04)' }}>
-                      <td style={{ padding: '.45rem .7rem', color: '#e2e8f0' }}>{item.product_name}</td>
+                    <tr key={idx} style={{ borderTop: '1px solid rgba(15,23,42,.05)' }}>
+                      <td style={{ padding: '.45rem .7rem', color: '#1e293b' }}>{item.product_name}</td>
                       <td style={{ padding: '.45rem .7rem' }}>
                         <input type="number" min={1} value={item.qty} onChange={e => updateItem(idx, 'qty', Number(e.target.value))} style={{ ...inp(), width: 60, padding: '.25rem .4rem', textAlign: 'center' }} />
                       </td>
                       <td style={{ padding: '.45rem .7rem' }}>
                         <input type="number" min={0} value={item.price} onChange={e => updateItem(idx, 'price', Number(e.target.value))} style={{ ...inp(), width: 80, padding: '.25rem .4rem' }} />
                       </td>
-                      <td style={{ padding: '.45rem .7rem', color: '#bbf7d0', fontWeight: 700 }}>{fmt(item.total)}</td>
+                      <td style={{ padding: '.45rem .7rem', color: '#15803d', fontWeight: 700 }}>{fmt(item.total)}</td>
                       <td style={{ padding: '.45rem .7rem' }}>
-                        <button onClick={() => removeItem(idx)} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: '.8rem' }}>
+                        <button onClick={() => removeItem(idx)} style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: '.88rem' }}>
                           <i className="fas fa-trash-can" />
                         </button>
                       </td>
@@ -216,13 +202,13 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
           </div>
 
           {/* Footer options */}
-          <div style={{ padding: '.7rem .8rem', borderTop: '1px solid rgba(255,255,255,.07)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem' }}>
+          <div style={{ padding: '.7rem .8rem', borderTop: '1px solid rgba(15,23,42,.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.6rem' }}>
             <div>
-              <div style={{ fontSize: '.68rem', color: '#6b7280', marginBottom: '.25rem' }}>خصم %</div>
+              <div style={{ fontSize: '.76rem', color: '#475569', marginBottom: '.25rem' }}>خصم %</div>
               <input type="number" min={0} max={100} value={discPct} onChange={e => setDiscPct(Number(e.target.value))} style={{ ...inp(), width: '100%', boxSizing: 'border-box' }} />
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '.5rem', paddingBottom: '.1rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.78rem', color: '#94a3b8' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.85rem', color: '#475569' }}>
                 <input type="checkbox" checked={applyVat} onChange={e => setApplyVat(e.target.checked)} />
                 تطبيق ضريبة القيمة المضافة ({vatPct}%)
               </label>
@@ -230,34 +216,34 @@ export default function SaleSection({ showToast }: { showToast: (m: string) => v
           </div>
 
           <div style={{ padding: '.4rem .8rem .6rem' }}>
-            <div style={{ fontSize: '.68rem', color: '#6b7280', marginBottom: '.25rem' }}>ملاحظات</div>
+            <div style={{ fontSize: '.76rem', color: '#475569', marginBottom: '.25rem' }}>ملاحظات</div>
             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} style={{ ...inp(), width: '100%', boxSizing: 'border-box', resize: 'none' }} />
           </div>
         </div>
 
         {/* Right: summary */}
-        <div style={{ flex: '1 1 220px', background: '#1e2d42', borderRadius: 12, border: '1px solid rgba(34,197,94,.2)', padding: '1rem' }}>
-          <div style={{ fontWeight: 800, color: '#22c55e', fontSize: '.85rem', marginBottom: '.9rem' }}>ملخص الفاتورة</div>
+        <div style={{ flex: '1 1 220px', background: '#ffffff', borderRadius: 12, border: '1px solid rgba(34,197,94,.2)', padding: '1rem' }}>
+          <div style={{ fontWeight: 800, color: '#16a34a', fontSize: '.85rem', marginBottom: '.9rem' }}>ملخص الفاتورة</div>
 
           {[
             { label: 'المجموع الفرعي', val: `${fmt(subtotal)} ر.س` },
-            { label: `خصم (${discPct}%)`, val: `-${fmt(discAmt)} ر.س`, color: '#f87171' },
-            ...(applyVat ? [{ label: `ضريبة (${vatPct}%)`, val: `${fmt(vatAmt)} ر.س`, color: '#fbbf24' }] : []),
+            { label: `خصم (${discPct}%)`, val: `-${fmt(discAmt)} ر.س`, color: '#dc2626' },
+            ...(applyVat ? [{ label: `ضريبة (${vatPct}%)`, val: `${fmt(vatAmt)} ر.س`, color: '#b45309' }] : []),
           ].map(r => (
-            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.5rem', fontSize: '.78rem' }}>
-              <span style={{ color: (r as any).color ?? '#94a3b8' }}>{r.val}</span>
-              <span style={{ color: '#6b7280' }}>{r.label}</span>
+            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.5rem', fontSize: '.85rem' }}>
+              <span style={{ color: (r as any).color ?? '#475569' }}>{r.val}</span>
+              <span style={{ color: '#475569' }}>{r.label}</span>
             </div>
           ))}
 
           <div style={{ borderTop: '1px solid rgba(34,197,94,.2)', paddingTop: '.7rem', marginTop: '.5rem', display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: '#22c55e', fontWeight: 800, fontSize: '1rem' }}>{fmt(netTotal)} ر.س</span>
-            <span style={{ color: '#94a3b8', fontSize: '.8rem' }}>الإجمالي</span>
+            <span style={{ color: '#16a34a', fontWeight: 800, fontSize: '1rem' }}>{fmt(netTotal)} ر.س</span>
+            <span style={{ color: '#475569', fontSize: '.88rem' }}>الإجمالي</span>
           </div>
 
           <button onClick={save} disabled={saving || items.length === 0} style={{
-            width: '100%', marginTop: '1rem', background: items.length === 0 ? '#1a2e1a' : '#16a34a',
-            color: items.length === 0 ? '#374151' : '#fff', border: 'none', borderRadius: 10,
+            width: '100%', marginTop: '1rem', background: items.length === 0 ? '#e2e8f0' : '#16a34a',
+            color: items.length === 0 ? '#64748b' : '#fff', border: 'none', borderRadius: 10,
             padding: '.7rem', fontSize: '.85rem', fontWeight: 800, cursor: items.length === 0 ? 'not-allowed' : 'pointer',
             fontFamily: 'Cairo,sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.5rem',
           }}>
